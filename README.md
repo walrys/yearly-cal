@@ -4,6 +4,8 @@
 
 Your whole year of Google Calendar on one page: one row per month, one column per day, with every event in its own Google Calendar color.
 
+**[Open the website](https://walrys.github.io/yearly-cal/)**
+
 It's inspired by [Yearbird](https://yearbird.com) and adds event colors. It isn't affiliated with Yearbird or Google.
 
 ## What it does
@@ -16,28 +18,38 @@ It's inspired by [Yearbird](https://yearbird.com) and adds event colors. It isn'
 
 It only reads your calendars. It never changes them.
 
-## What you need
+## Use the website
 
-A [Claude](https://claude.ai) account that can create artifacts and use connectors. The page reads your calendar through Claude's Google Calendar connector, so **opening `index.html` directly or hosting it elsewhere (such as GitHub Pages) shows an empty year**.
+Open it and choose **Sign in with Google**. Until you do, it shows a made-up sample year. A sign-in lasts about an hour, then the page asks you to sign in again.
 
-## Set it up
+While the site hasn't been verified by Google, Google may show a warning or let in only people the owner has added as testers. If you can't get in, host your own copy.
 
-1. In Claude, go to **Settings → Connectors** and connect **Google Calendar**. Keep the connector's name as "Google Calendar", because the page looks for it by that name.
-2. Download [`index.html`](index.html) and attach it to a Claude chat or Claude Code session that can create artifacts.
-3. Send this message:
+## Host your own
+
+It's free and has no server or build step.
+
+1. Fork this repository. In the fork, go to **Settings → Pages**, choose **Deploy from a branch**, then `main` and `/ (root)`. Your site will be at `https://YOUR-NAME.github.io/yearly-cal/`.
+2. In [Google Cloud](https://console.cloud.google.com/), create a project and turn on the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
+3. Set up the [Google Auth Platform](https://console.cloud.google.com/auth/overview) with the **External** audience. Under **Audience**, add yourself and anyone else who'll use it as test users. Under **Data Access**, add the scope `https://www.googleapis.com/auth/calendar.readonly`.
+4. Under **Clients**, create a **Web application** client. Add `https://YOUR-NAME.github.io` under **Authorized JavaScript origins**, with no path and no slash at the end.
+5. Copy the client ID into `CLIENT_ID` near the top of the script in `index.html`, and commit.
+
+The client ID is meant to be public. Never add the client *secret*; this page doesn't use it.
+
+## Use it inside Claude instead
+
+The same file works as a [Claude](https://claude.ai) artifact, using Claude's Google Calendar connector with no Google Cloud setup.
+
+1. In Claude, go to **Settings → Connectors** and connect **Google Calendar**. Keep that name.
+2. Attach [`index.html`](index.html) to a chat or Claude Code session that can create artifacts, and send:
 
    > Publish the attached index.html as an artifact without changing it. Declare the `mcp` capability for the server "Google Calendar" with the tools `list_calendars` and `list_events`.
 
-4. Open the artifact and press **Allow** when it asks to read Google Calendar.
+3. Open the artifact and press **Allow**.
 
-Each person needs their own copy. Sharing your artifact doesn't share your events: the page reads the calendars of whoever is viewing it, and it may not load for people outside your Claude organization.
+The connector doesn't share calendars' overall colors, so click each calendar's colored square once to match it to Google.
 
 ## Good to know
 
-- **Calendar colors:** the connector shares each event's own color, but not a calendar's overall color. Click a calendar's colored square to match it to Google. Your choice is saved in that browser.
 - **Missing calendar:** press **Add calendar** and paste its calendar ID, found in Google Calendar under **Settings and sharing → Integrate calendar**. You need access to that calendar.
-- **Privacy:** events are loaded each time you open the page and aren't stored in it. Your browser saves only your settings: calendar IDs, colors and switches.
-
-## Changing it
-
-Everything is in `index.html`, in plain HTML, CSS and JavaScript with no build step.
+- **Privacy:** events go straight from Google to your browser and aren't stored. See the [privacy page](https://walrys.github.io/yearly-cal/privacy.html).

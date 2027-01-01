@@ -40,6 +40,9 @@ select{border:1px solid var(--line);border-radius:4px;height:36px;padding:0 6px;
 i{display:inline-block;width:13px;height:13px;border-radius:3px;flex:none}
 #status{margin-left:auto;color:var(--soft);display:flex;align-items:center;gap:8px}
 #refresh{min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:4px;color:var(--ink)}
+#signin{background:var(--ink);color:var(--bg);font-weight:600;padding:0 14px}
+footer{display:flex;gap:18px;padding:0 16px 12px;color:var(--soft);font-size:13px}
+footer a{color:inherit}
 #notice{margin:0 16px 8px;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:4px}
 [hidden]{display:none!important}
 .scroll{flex:1 0 auto;display:flex;overflow-x:auto;padding:0 16px 14px}
@@ -72,12 +75,13 @@ dialog .act button{min-height:44px;padding:0 18px;background:var(--ink);color:va
 <header>
   <div class="year"><button id="prev" aria-label="Previous year">‹</button><h1 id="yr"></h1><button id="next" aria-label="Next year">›</button></div>
   <label><input type="checkbox" id="timed" checked> Timed events</label>
-  <div id="status"><span id="msg" role="status">Loading your calendars…</span><button id="refresh">Refresh</button></div>
+  <div id="status"><span id="msg" role="status">Loading your calendars…</span><button id="refresh">Refresh</button><button id="signin" class="plain" hidden>Sign in with Google</button><button id="signout" class="plain" hidden>Sign out</button></div>
   <div id="cals" role="group" aria-label="Calendars"></div>
   <div id="chips" role="group" aria-label="Pick out one color"></div>
 </header>
 <p id="notice" role="alert" hidden></p>
 <div class="scroll"><main id="grid"></main></div>
+<footer id="foot" hidden><a href="https://github.com/walrys/yearly-cal">Source code</a><a href="privacy.html">Privacy</a></footer>
 <dialog id="dlg" aria-labelledby="dt"><h3 id="dt"></h3><p id="dw"></p><p id="dl"></p><p id="dc"></p><div class="act"><a id="da" target="_blank" rel="noopener">Open in Google Calendar</a><button id="dx">Close</button></div></dialog>
 <dialog id="add" aria-labelledby="at"><form id="addf"><h3 id="at">Add a shared calendar</h3>
 <p>For a calendar that isn't listed. Paste its calendar ID, which is often the owner's email address. In Google Calendar it's under the calendar's Settings and sharing → Integrate calendar.</p>
@@ -86,7 +90,12 @@ dialog .act button{min-height:44px;padding:0 18px;background:var(--ink);color:va
 <script>
 {
 const $ = id => document.getElementById(id);
+// For the website version: the Google OAuth client ID for the site this page is served from.
+// It is public by design (not a secret). See "Host your own" in the README.
+const CLIENT_ID = '';
+
 const SERVER = 'Google Calendar';
+const WEB = !window.claude?.use; // an ordinary website, rather than an artifact inside Claude
 // Google's event colorId values, then the colors a whole calendar can have
 const EVENT = {1:['Lavender','#7986cb'],2:['Sage','#33b679'],3:['Grape','#8e24aa'],4:['Flamingo','#e67c73'],5:['Banana','#f6bf26'],6:['Tangerine','#f4511e'],7:['Peacock','#039be5'],8:['Graphite','#616161'],9:['Blueberry','#3f51b5'],10:['Basil','#0b8043'],11:['Tomato','#d50000']};
 const CAL = {Radicchio:'#ad1457','Cherry blossom':'#d81b60',Tomato:'#d50000',Flamingo:'#e67c73',Tangerine:'#f4511e',Pumpkin:'#ef6c00',Mango:'#f09300',Banana:'#f6bf26',Citron:'#e4c441',Avocado:'#c0ca33',Pistachio:'#7cb342',Sage:'#33b679',Basil:'#0b8043',Eucalyptus:'#009688',Peacock:'#039be5',Cobalt:'#4285f4',Blueberry:'#3f51b5',Lavender:'#7986cb',Wisteria:'#b39ddb',Grape:'#8e24aa',Amethyst:'#9e69af',Birch:'#a79b8e',Cocoa:'#795548',Graphite:'#616161'};
@@ -104,12 +113,12 @@ $('timed').onchange = () => { mem.set('timed', $('timed').checked ? '1' : '0'); 
 // Each calendar's switch and color, remembered in this browser. The connector doesn't share calendar colors.
 const json = (k, d) => { try { return JSON.parse(mem.get(k,'')) || d; } catch { return d; } };
 const BDAY = '#birthdays', prefs = json('cals', {});
-let cals = [], added = json('added', []);
+let cals = [], demo = false, added = json('added', []);
 const SPARE = ['Radicchio','Pistachio','Cocoa','Amethyst','Eucalyptus','Pumpkin','Cobalt','Birch','Cherry blossom','Citron','Avocado','Wisteria'];
 const isPerson = id => !/calendar\.google\.com$/.test(id);
 function pref(id) {
   const p = prefs[id] ||= {};
-  if (!(p.color in CAL)) {
+  if (!(p.color in CAL) && !googleHex(id)) {
     const used = Object.values(prefs).map(q => q.color);
     p.color = id === BDAY ? mem.get('bdcol','Peacock') : isPerson(id) && !used.includes('Peacock') ? mem.get('defcol','Peacock') : SPARE.find(c => !used.includes(c)) || 'Graphite';
     if (!(p.color in CAL)) p.color = 'Peacock';
@@ -117,11 +126,13 @@ function pref(id) {
   }
   return p;
 }
+const googleHex = id => (id === BDAY ? cals.find(c => c.main) : cals.find(c => c.id === id))?.hex;
+const hexOf = id => CAL[pref(id).color] || googleHex(id);
 function savePrefs() { mem.set('cals', JSON.stringify(prefs)); }
 const srcOf = e => e.eventType === 'BIRTHDAY' ? BDAY : e._cal;
 const nameOf = id => id === BDAY ? 'Birthdays' : cals.find(c => c.id === id)?.name || id;
 const colorOf = e => EVENT[e.colorId] ? {key:'c'+e.colorId, name:EVENT[e.colorId][0], hex:EVENT[e.colorId][1]}
-  : {key:'cal', name:'Calendar color', hex:CAL[pref(srcOf(e)).color]};
+  : {key:'cal', name:'Calendar color', hex:hexOf(srcOf(e))};
 
 function calRow(all) {
   const s = store.get(year), row = [];
@@ -129,9 +140,10 @@ function calRow(all) {
   for (const c of items) {
     const p = pref(c.id), n = all.filter(x => srcOf(x.e) === c.id).length, bad = s?.failed.includes(c.id);
     const box = el('div', 'cal' + (bad ? ' bad' : '')), sw = el('span','sw'), sel = el('select'), lab = el('label'), chk = el('input');
-    sw.style.background = CAL[p.color]; sw.title = 'Change color';
+    sw.style.background = hexOf(c.id); sw.title = 'Change color';
+    if (googleHex(c.id)) sel.add(new Option('Google Calendar color', ''));
     for (const k of Object.keys(CAL)) sel.add(new Option(k, k));
-    sel.value = p.color; sel.setAttribute('aria-label', `Color for ${c.name}`);
+    sel.value = p.color || ''; sel.setAttribute('aria-label', `Color for ${c.name}`);
     sel.onchange = () => { p.color = sel.value; savePrefs(); draw(); };
     sw.append(sel);
     chk.type = 'checkbox'; chk.checked = !p.off;
@@ -139,7 +151,7 @@ function calRow(all) {
     lab.append(chk, c.name + (c.main ? ' (main)' : ''), el('small','', bad ? 'not loaded' : n));
     box.append(sw, lab); row.push(box);
   }
-  if (cals.length) { const b = el('button','plain','Add calendar'); b.onclick = openAdd; row.push(b); }
+  if (cals.length && !demo) { const b = el('button','plain','Add calendar'); b.onclick = openAdd; row.push(b); }
   const at = [...$('cals').children].findIndex(n => n.contains(document.activeElement)), tag = document.activeElement?.tagName;
   $('cals').replaceChildren(...row);
   if (at >= 0) (row[at]?.querySelector(tag.toLowerCase()) || row[at])?.focus();
@@ -264,8 +276,11 @@ $('addf').onsubmit = e => {
   added.push(id); mem.set('added', JSON.stringify(added)); $('add').close(); load();
 };
 
-const DENIED = ['needs_reauth','server_not_connected','selection_required','not_in_manifest','blocked_by_policy','approval_required','consent_required','not_granted','capability_disabled','capability_removed','held_export','user_changed'];
+const DENIED = ['signed_out','no_scope','api_off','needs_reauth','server_not_connected','selection_required','not_in_manifest','blocked_by_policy','approval_required','consent_required','not_granted','capability_disabled','capability_removed','held_export','user_changed'];
 const HELP = {
+  signed_out:'Your Google sign-in has expired. Sign in again to see your calendars.',
+  no_scope:"This page needs permission to view your calendars. Sign in again and tick the calendar box on Google's screen.",
+  api_off:"The Google Calendar API isn't turned on for this site. The site's owner can turn it on in Google Cloud.",
   needs_reauth:'Google Calendar needs you to sign in again. Reconnect it in claude.ai Settings → Connectors, then press Refresh.',
   server_not_connected:"Google Calendar isn't connected. Check claude.ai Settings → Connectors, then press Refresh.",
   selection_required:'You have more than one Google Calendar connector. Choose one when Claude asks, then press Refresh.',
@@ -278,9 +293,105 @@ const HELP = {
   response_too_large:'Google Calendar sent more than this page can receive.'
 };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// ---- Website version: Google sign-in, then Google's Calendar API straight from the browser ----
+const SCOPE = 'https://www.googleapis.com/auth/calendar.readonly', API = 'https://www.googleapis.com/calendar/v3/';
+// The API gives calendars their older color; this is the one Google Calendar shows for each
+const SHOWN = {'#ac725e':'Cocoa','#d06b64':'Flamingo','#f83a22':'Tomato','#fa573c':'Tangerine','#ff7537':'Pumpkin','#ffad46':'Mango','#42d692':'Eucalyptus','#16a765':'Basil','#7bd148':'Pistachio','#b3dc6c':'Avocado','#fbe983':'Citron','#fad165':'Banana','#92e1c0':'Sage','#9fe1e7':'Peacock','#9fc6e7':'Cobalt','#4986e7':'Blueberry','#9a9cff':'Lavender','#b99aff':'Wisteria','#c2c2c2':'Graphite','#cabdbf':'Birch','#cca6ac':'Radicchio','#f691b2':'Cherry blossom','#cd74e6':'Grape','#a47ae2':'Amethyst'};
+let token = null, signer = null, zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+try { token = JSON.parse(sessionStorage.getItem('yic-token')); } catch {}
+const signedIn = () => !!token && token.exp > Date.now();
+function setToken(t) { token = t; try { t ? sessionStorage.setItem('yic-token', JSON.stringify(t)) : sessionStorage.removeItem('yic-token'); } catch {} }
+const say = text => { $('notice').textContent = text; $('notice').hidden = !text; };
+
+async function api(path, params) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) for (const x of [v].flat()) if (x != null) q.append(k, x);
+  let res, body;
+  try { res = await fetch(API + path + '?' + q, {headers:{Authorization:'Bearer ' + token?.t}}); }
+  catch { throw {code:'server_unavailable', retryable:true}; }
+  try { body = await res.json(); } catch { body = {}; }
+  if (res.ok) return body;
+  const why = body.error?.errors?.[0]?.reason || '';
+  if (res.status === 401) { setToken(null); throw {code:'signed_out'}; }
+  if (res.status === 429 || /rateLimit|quota/i.test(why)) throw {code:'rate_limited', retryable:true, retryAfterMs:2000};
+  if (why === 'accessNotConfigured') throw {code:'api_off'};
+  if (/insufficientPermissions|insufficientScopes/.test(why)) throw {code:'no_scope'};
+  if (res.status >= 500) throw {code:'server_unavailable', retryable:true};
+  throw {code:'tool_error', message:body.error?.message};
+}
+const google_ = {
+  async list_calendars({pageToken}) {
+    const d = await api('users/me/calendarList', {maxResults:250, pageToken});
+    const items = d.items || [], main = items.find(c => c.primary);
+    if (main?.timeZone) zone = main.timeZone;
+    return {nextPageToken:d.nextPageToken, calendars:items.map(c => {
+      const h = (c.backgroundColor || '').toLowerCase();
+      return {id:c.id, summary:c.summaryOverride || c.summary, main:!!c.primary, hex:CAL[SHOWN[h]] || (/^#[0-9a-f]{6}$/.test(h) ? h : undefined)};
+    })};
+  },
+  async list_events({calendarId, startTime, pageToken}) {
+    const y = +startTime.slice(0,4), from = Date.UTC(y,0,1)/864e5, to = Date.UTC(y+1,0,1)/864e5;
+    const d = await api(`calendars/${encodeURIComponent(calendarId)}/events`, {
+      timeMin:`${y-1}-12-31T00:00:00Z`, timeMax:`${y+1}-01-02T00:00:00Z`, timeZone:zone, singleEvents:true, orderBy:'startTime', maxResults:2500, pageToken,
+      fields:'nextPageToken,summary,accessRole,items(id,status,summary,location,htmlLink,colorId,eventType,start,end,attendees(self,responseStatus))'});
+    const events = (d.items || []).filter(e => e.eventType !== 'workingLocation').map(e => e.eventType === 'birthday' ? {...e, eventType:'BIRTHDAY'} : e)
+      .filter(e => { const s = span(e); return s && s.b >= from && s.a < to; });
+    return {events, summary:d.summary, accessRole:d.accessRole, nextPageToken:d.nextPageToken};
+  }
+};
+function buttons() {
+  const on = signedIn();
+  $('signin').hidden = on || !CLIENT_ID; $('signout').hidden = !on; $('refresh').hidden = !on;
+}
+// Until someone signs in, the page shows a made-up year
+function sample() {
+  const y = year, A = (c,n,a,b,k,t) => ({id:n+a, _cal:c, summary:n, start:{date:`${y}-${a}`}, end:{date:`${y}-${b}`}, colorId:k, eventType:t});
+  const T = (c,n,a,k) => ({id:n+a, _cal:c, summary:n, start:{dateTime:`${y}-${a}T10:00:00`}, end:{dateTime:`${y}-${a}T11:00:00`}, colorId:k});
+  demo = true;
+  cals = [{id:'s1',name:'Personal',hex:CAL.Peacock,main:true},{id:'s2',name:'Family',hex:CAL.Radicchio},{id:'s3',name:'Fitness',hex:CAL.Pistachio}];
+  store.set(y, {at:Date.now(), failed:[], events:[
+    T('s1','Dentist','01-14'), A('s2','School term 1','01-25','04-03','5'), A('s1','Ski weekend','02-05','02-09','7'), A('s1',"Sam's birthday",'02-19','02-20',undefined,'BIRTHDAY'),
+    T('s1','Tax appointment','03-11','11'), A('s3','10 km race','03-21','03-22'), A('s2','Spring break','04-03','04-18','2'), A('s2','School term 2','04-19','06-26','5'),
+    T('s1','Car service','04-27'), A('s1','Conference in Lisbon','05-10','05-15','3'), A('s1',"Priya's birthday",'05-29','05-30',undefined,'BIRTHDAY'), A('s3','Training block','06-01','07-11'),
+    A('s2','Summer holiday','07-17','08-08','6'), T('s1','Passport renewal','08-17','11'), A('s2','Grandparents visit','08-21','08-30'), A('s2','School term 3','09-06','12-18','5'),
+    A('s3','Half marathon','09-26','09-27','10'), T('s1','Eye test','10-06'), A('s1','Kitchen renovation','10-11','11-06','8'), A('s1',"Alex's birthday",'11-14','11-15',undefined,'BIRTHDAY'),
+    T('s2','Parents evening','11-24'), A('s2','Winter break','12-19','12-31','9')]});
+  draw(); buttons();
+  $('msg').textContent = 'Sample events';
+  say(CLIENT_ID ? 'This is a made-up year. Sign in with Google to see your own. Your events go straight from Google to this browser and are never sent anywhere else.'
+    : "This is a made-up year. Google sign-in isn't set up on this site yet.");
+}
+function startWeb() {
+  $('foot').hidden = false;
+  if (CLIENT_ID) {
+    const ready = () => {
+      signer = window.google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID, scope:SCOPE,
+        callback(x) {
+          if (x.error || !x.access_token) return say(x.error === 'access_denied' ? "Google didn't give this page access to your calendar. Sign in again to allow it." : "Google sign-in didn't finish. Try again.");
+          if (!window.google.accounts.oauth2.hasGrantedAllScopes(x, SCOPE)) return say(HELP.no_scope);
+          setToken({t:x.access_token, exp:Date.now() + (+x.expires_in - 60)*1000});
+          if (demo) { demo = false; store.clear(); cals = []; }
+          load();
+        },
+        error_callback(x) { say(x?.type === 'popup_failed_to_open' ? 'Your browser blocked the Google sign-in window. Allow pop-ups for this site, then try again.' : 'The Google sign-in window was closed before it finished.'); }});
+    };
+    if (window.google?.accounts?.oauth2) ready();
+    else {
+      const g = el('script'); g.src = 'https://accounts.google.com/gsi/client'; g.async = true; g.onload = ready;
+      g.onerror = () => say("Google sign-in couldn't load. Check your connection or ad blocker, then reload the page.");
+      document.head.append(g);
+    }
+  }
+  $('signin').onclick = () => signer ? signer.requestAccessToken({prompt:''}) : say('Google sign-in is still loading. Try again in a moment.');
+  $('signout').onclick = () => {
+    ++run; try { window.google.accounts.oauth2.revoke(token.t, () => {}); } catch {}
+    setToken(null); store.clear(); sample();
+  };
+}
+
 async function call(tool, input, retry) {
   const go = async () => {
-    const p = (await mcp.callTool(SERVER, tool, input)).payload;
+    const p = WEB ? await google_[tool](input) : (await mcp.callTool(SERVER, tool, input)).payload;
     if (!p || typeof p !== 'object') throw {code:'upstream_error'};
     return p;
   };
@@ -295,11 +406,11 @@ async function listCals() {
   const out = new Map(), retry = {left:1}; let pageToken, guard = 0;
   do {
     const p = await call('list_calendars', {pageSize:250, ...(pageToken && {pageToken})}, retry);
-    for (const c of p.calendars || []) out.set(c.id, {id:c.id, name:c.summary || c.id});
+    for (const c of p.calendars || []) out.set(c.id, {id:c.id, name:c.summary || c.id, hex:c.hex, main:c.main});
     pageToken = p.nextPageToken;
   } while (pageToken && ++guard < 10);
   for (const id of added) if (!out.has(id)) out.set(id, {id, name:nameOf(id)});
-  return [...out.values()].sort((a,b) => isPerson(b.id) - isPerson(a.id));
+  return [...out.values()].sort((a,b) => !!b.main - !!a.main || isPerson(b.id) - isPerson(a.id));
 }
 async function readCal(c, y, alive) {
   const events = new Map(), retry = {left:1}; let pageToken, guard = 0;
@@ -316,11 +427,18 @@ async function readCal(c, y, alive) {
   return [...events.values()];
 }
 async function load() {
+  if (WEB && !signedIn()) {
+    if (demo || !store.has(year)) { ++run; store.clear(); return sample(); }
+    buttons(); return say('Your Google sign-in has expired. Sign in again to refresh.'); // what was loaded stays on screen
+  }
+  if (WEB) buttons();
   const me = ++run, y = year, had = store.get(y), alive = () => me === run;
   $('notice').hidden = true; $('msg').textContent = had ? 'Refreshing…' : 'Loading your calendars…';
   try {
-    mcp ||= await window.claude?.use('mcp');
-    if (!mcp) throw {code:'not_granted'};
+    if (!WEB) {
+      mcp ||= await window.claude.use('mcp');
+      if (!mcp) throw {code:'not_granted'};
+    }
     const found = await listCals();
     if (!alive()) return;
     const parts = new Map(), failed = [], queue = [...found]; let done = 0, firstError;
@@ -338,7 +456,7 @@ async function load() {
     }));
     if (!alive()) return;
     if (found.length && failed.length === found.length) throw firstError;
-    const main = found.find(c => c.own); if (main) main.main = true;
+    const main = found.find(c => c.main) || found.find(c => c.own); if (main) main.main = true;
     cals = found;
     store.set(y, {events:found.flatMap(c => parts.get(c.id)), failed, at:Date.now()});
     draw(); stamp();
@@ -346,7 +464,7 @@ async function load() {
   } catch (e) {
     if (!alive()) return;
     const code = e?.code;
-    if (DENIED.includes(code)) { ++run; store.clear(); cals = []; draw(); }
+    if (DENIED.includes(code)) { ++run; store.clear(); cals = []; draw(); if (WEB) { setToken(null); buttons(); } }
     $('notice').textContent = HELP[code] || (code === 'held_export' && e.message) || (DENIED.includes(code) ? 'Open this page on claude.ai, signed in, to load your calendars.' : "Your calendars couldn't be loaded. Press Refresh to try again.");
     $('notice').hidden = false;
     if (store.has(y)) stamp(); else $('msg').textContent = 'Not loaded';
@@ -369,6 +487,7 @@ document.addEventListener('visibilitychange', () => { const s = store.get(year);
 
 let last = 0;
 const ro = new ResizeObserver(() => { const w = $('grid').clientWidth; if (w !== last) { last = w; draw(); } });
+if (WEB) startWeb();
 draw(); ro.observe($('grid'));
 document.fonts?.ready.then(draw);
 load();
