@@ -131,7 +131,12 @@ const hexOf = id => CAL[pref(id).color] || googleHex(id);
 function savePrefs() { mem.set('cals', JSON.stringify(prefs)); }
 const srcOf = e => e.eventType === 'BIRTHDAY' ? BDAY : e._cal;
 const nameOf = id => id === BDAY ? 'Birthdays' : cals.find(c => c.id === id)?.name || id;
-const colorOf = e => EVENT[e.colorId] ? {key:'c'+e.colorId, name:EVENT[e.colorId][0], hex:EVENT[e.colorId][1]}
+// A custom label's color replaces the older numbered color
+function labelColor({name, hex}) {
+  const k = Object.keys(EVENT).find(k => EVENT[k][1] === hex);
+  return !name && k ? {key:'c'+k, name:EVENT[k][0], hex} : {key:`l${hex}|${name}`, name:name || Object.keys(CAL).find(n => CAL[n] === hex) || 'Custom color', hex};
+}
+const colorOf = e => e._label ? labelColor(e._label) : EVENT[e.colorId] ? {key:'c'+e.colorId, name:EVENT[e.colorId][0], hex:EVENT[e.colorId][1]}
   : {key:'cal', name:'Calendar color', hex:hexOf(srcOf(e))};
 
 function calRow(all) {
@@ -319,8 +324,17 @@ async function api(path, params) {
   if (res.status >= 500) throw {code:'server_unavailable', retryable:true};
   throw {code:'tool_error', message:body.error?.message};
 }
+// Each calendar defines its own event labels (name and color); events refer to them by ID
+const labelSets = new Map();
+function labelsOf(id) {
+  if (!labelSets.has(id)) labelSets.set(id, api(`calendars/${encodeURIComponent(id)}`, {fields:'labelProperties'}).then(
+    d => new Map((d.labelProperties?.eventLabels || []).filter(l => /^#[0-9a-f]{6}$/i.test(l.backgroundColor)).map(l => [l.id, {name:l.name || '', hex:l.backgroundColor.toLowerCase()}])),
+    e => { if (e.code === 'signed_out') throw e; return new Map(); })); // without labels, the older colors still work
+  return labelSets.get(id);
+}
 const google_ = {
   async list_calendars({pageToken}) {
+    labelSets.clear();
     const d = await api('users/me/calendarList', {maxResults:250, pageToken});
     const items = d.items || [], main = items.find(c => c.primary);
     if (main?.timeZone) zone = main.timeZone;
@@ -331,10 +345,10 @@ const google_ = {
   },
   async list_events({calendarId, startTime, pageToken}) {
     const y = +startTime.slice(0,4), from = Date.UTC(y,0,1)/864e5, to = Date.UTC(y+1,0,1)/864e5;
-    const d = await api(`calendars/${encodeURIComponent(calendarId)}/events`, {
+    const [labels, d] = await Promise.all([labelsOf(calendarId), api(`calendars/${encodeURIComponent(calendarId)}/events`, {
       timeMin:`${y-1}-12-31T00:00:00Z`, timeMax:`${y+1}-01-02T00:00:00Z`, timeZone:zone, singleEvents:true, orderBy:'startTime', maxResults:2500, pageToken,
-      fields:'nextPageToken,summary,accessRole,items(id,status,summary,location,htmlLink,colorId,eventType,start,end,attendees(self,responseStatus))'});
-    const events = (d.items || []).filter(e => e.eventType !== 'workingLocation').map(e => e.eventType === 'birthday' ? {...e, eventType:'BIRTHDAY'} : e)
+      fields:'nextPageToken,summary,accessRole,items(id,status,summary,location,htmlLink,colorId,eventLabelId,eventType,start,end,attendees(self,responseStatus))'})]);
+    const events = (d.items || []).filter(e => e.eventType !== 'workingLocation').map(e => ({...e, _label:labels.get(e.eventLabelId), ...(e.eventType === 'birthday' && {eventType:'BIRTHDAY'})}))
       .filter(e => { const s = span(e); return s && s.b >= from && s.a < to; });
     return {events, summary:d.summary, accessRole:d.accessRole, nextPageToken:d.nextPageToken};
   }
@@ -471,7 +485,7 @@ async function load() {
   }
 }
 function stamp() {
-  const s = store.get(year), odd = s.events.filter(e => e.colorId && !EVENT[e.colorId]).length;
+  const s = store.get(year), odd = s.events.filter(e => !e._label && (e.eventLabelId || e.colorId) && !EVENT[e.colorId]).length;
   $('msg').textContent = `Updated ${new Date(s.at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}` + (odd ? `. ${odd} with an unrecognized color shown in the calendar's color` : '');
 }
 function go(y) {

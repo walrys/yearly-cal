@@ -12,6 +12,7 @@ It's inspired by [Yearbird](https://yearbird.com) and adds event colors. It isn'
 
 - Shows all your calendars, including shared ones, each with its own on/off switch and color
 - Draws multi-day events as continuous bars and timed events as small markers
+- Uses your custom event labels, with their names and colors (website only)
 - Highlights a single event color when you click it
 - Opens an event's date, time, location and Google Calendar link when you click it
 - Steps between years, and supports light and dark mode
@@ -47,7 +48,7 @@ The same file works as a [Claude](https://claude.ai) artifact, using Claude's Go
 
 3. Open the artifact and press **Allow**.
 
-The connector doesn't share calendars' overall colors, so click each calendar's colored square once to match it to Google.
+The connector doesn't pass on custom event labels, so those events may show a different color. It doesn't share calendars' overall colors either, so click each calendar's colored square once to match it to Google.
 
 ## Good to know
 
