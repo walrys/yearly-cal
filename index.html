@@ -5,108 +5,178 @@
 <title>Year in color</title>
 <meta name="claude:search" content="A one-page year planner that shows a whole year of events from all your Google calendars, one row per month and one column per day, each in its own event color. Step between years, switch each calendar, birthdays and timed events on or off, set calendar colors, pick out one color, click an event for details, and, on the website version, click or drag across days to add an event, drag an event to move it, and click one to edit it. Also known as a linear calendar, annual wall planner or year at a glance, similar to Yearbird.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..112,400..800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--soft:light-dark(#62625f,#a3a3a0);--line:light-dark(#dededb,#2c2c2b);--end:light-dark(#f1f1ef,#1b1b1a)}
+/* Neutral controls, so the only strong colors on the page are the events' own. Text in the year grid is sized in px because its bars are laid out in px. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111113);--ink:light-dark(#1d1d1f,#f5f5f7);--soft:light-dark(#66666b,#a1a1a6);--line:light-dark(#e8e8ed,#2a2a2d);--end:light-dark(#f5f5f7,#1b1b1e);--fill:light-dark(#f0f0f3,#252528);--press:light-dark(#e2e2e7,#343438);--edge:light-dark(#8e8e93,#77777d);--sheet:light-dark(#fff,#1e1e21);--now:light-dark(#d70015,#ff6961);--bad:light-dark(#b3001b,#ff8a8a);--glass:color-mix(in srgb,var(--bg) 74%,transparent);
+--ease:cubic-bezier(.32,.72,0,1);--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scrollbar-gutter:stable}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 Archivo,Arial,sans-serif;display:flex;flex-direction:column}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);font:.875rem/1.4 var(--font);display:flex;flex-direction:column}
 button,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px;padding:10px 16px 8px}
-.year{display:flex;align-items:center}
-h1{margin:0;font-size:40px;line-height:1;font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums}
-.year button{width:44px;height:44px;font-size:26px;line-height:1}
-.year button:first-child{margin-left:-14px}
-label{display:flex;align-items:center;gap:7px;min-height:36px;cursor:pointer}
-input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink);margin:0}
-select{border:1px solid var(--line);border-radius:4px;height:36px;padding:0 6px;background:var(--bg)}
-#cals{display:flex;flex-wrap:wrap;gap:0 18px;flex-basis:100%}
-.cal{display:flex;align-items:center;gap:7px}
-.sw{position:relative;width:20px;height:20px;border-radius:4px;flex:none}
-.sw select{position:absolute;inset:-8px;width:36px;height:36px;opacity:0;padding:0}
-.sw:focus-within{outline:2px solid var(--ink);outline-offset:2px}
-.cal small{color:var(--soft);font-size:13px}
-.cal.bad label{color:var(--soft);text-decoration:line-through}
-.plain{min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:4px}
-#addid{width:100%;height:44px;margin-top:10px;padding:0 10px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:4px}
-#mine div{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;overflow-wrap:anywhere}
-#chips{display:flex;flex-wrap:wrap;gap:0 4px}
-#chips button{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 8px;border-radius:4px}
-#chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-i{display:inline-block;width:13px;height:13px;border-radius:3px;flex:none}
-#status{margin-left:auto;color:var(--soft);display:flex;align-items:center;gap:8px}
-#refresh{min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:4px;color:var(--ink)}
-#signin{background:var(--ink);color:var(--bg);font-weight:600;padding:0 14px}
-.can .d:not(.no){cursor:cell}
-.can .d:not(.no):hover{box-shadow:inset 0 0 0 1px var(--soft)}
-.days .d.d.sel,.can .d.d.sel:hover{background:var(--ink);color:var(--bg);box-shadow:none}
-.ev.mov{cursor:grab}
-.dragging,.dragging *{cursor:grabbing!important}
-.ev.lift{opacity:.35}
-#tag{position:fixed;z-index:5;pointer-events:none;padding:4px 9px;border-radius:4px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;white-space:nowrap}
-#mv .act{flex-wrap:wrap;gap:8px;justify-content:flex-end}
-#mverr{color:light-dark(#b3001b,#ff8a8a)}
-.month{user-select:none;-webkit-user-select:none}
-#notice button{margin-left:12px;padding:0;color:inherit;text-decoration:underline;font-weight:600}
-#newf .f{display:block;margin-top:10px;font-size:14px;cursor:auto}
-#newf .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
-#newf .f input,#newf .f select{display:block;width:100%;height:44px;margin-top:3px;padding:0 10px;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:4px}
-#newf .col{display:flex;align-items:center;gap:10px}
-#newf .col i{width:24px;height:24px;margin-top:3px}
-#n-note{color:var(--soft);font-size:14px}
-#n-cal:disabled{opacity:.65;cursor:default}
-#newerr{color:light-dark(#b3001b,#ff8a8a)}
-#newf button:disabled{opacity:.5;cursor:default}
-footer{display:flex;gap:18px;padding:0 16px 12px;color:var(--soft);font-size:13px}
-footer a{color:inherit}
-#notice{margin:0 16px 8px;padding:10px 14px;background:var(--ink);color:var(--bg);border-radius:4px}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 [hidden]{display:none!important}
-.scroll{flex:1 0 auto;display:flex;overflow-x:auto;padding:0 16px 14px}
-#grid{flex:1;min-width:680px;display:flex;flex-direction:column;border-top:3px solid var(--ink)}
-.month{flex:1 0 auto;display:flex;border-bottom:1px solid var(--line)}
-.month h2{flex:0 0 46px;margin:0;padding-top:2px;font-size:17px;line-height:1.1;font-weight:800}
+
+header{position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:10px 16px;background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
+header::after{content:"";position:absolute;inset:100% 0 auto;height:10px;background:linear-gradient(light-dark(#0000001a,#0009),transparent);opacity:0;transition:opacity .2s;pointer-events:none}
+header.over::after{opacity:1}
+.year{display:flex;align-items:center;gap:2px}
+h1{margin:0;font-size:2.5rem;line-height:1.05;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.year button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
+.year button:first-child{margin-left:-12px}
+.year svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#status{margin-left:auto;display:flex;align-items:center;gap:8px}
+#msg{margin-right:6px;color:var(--soft)}
+
+.plain,.main,dialog .act button{min-height:2.25rem;padding:0 14px;border-radius:99px;background:var(--fill);font-weight:500;white-space:nowrap}
+.main,dialog .act button{background:var(--ink);color:var(--bg);font-weight:600}
+.plain,.main,.year button,#chips button,#notice button,dialog .act button{transition:transform .25s var(--ease),background-color .15s}
+:is(.plain,.main,.year button,#chips button,#notice button,dialog .act button):active{transform:scale(.95);transition-duration:0s}
+.plain:active,.year button:active{background:var(--press)}
+@media(hover:hover){.plain:hover,.year button:hover,#chips button:not([aria-pressed=true]):hover{background:var(--press)}}
+
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:2px 16px 12px}
+#cals,#chips{display:contents}
+.cal,#timedrow,#chips button,#cals>.plain{flex:none;display:flex;align-items:center;min-height:2.25rem;border-radius:99px;background:var(--fill)}
+label{display:flex;align-items:center;gap:8px;min-height:2.25rem;cursor:pointer}
+.cal label{padding-left:10px;white-space:nowrap}
+.cal small{color:var(--soft);font-size:.8125rem;font-variant-numeric:tabular-nums}
+.cal.out label{color:var(--soft)}
+.cal.bad label{color:var(--soft);text-decoration:line-through}
+.sw{position:relative;align-self:stretch;width:30px;display:grid;place-items:center;border-radius:99px;flex:none;color:var(--soft)}
+.sw::before{content:"";width:6px;height:6px;margin-top:-3px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.sw select{position:absolute;inset:0;width:100%;opacity:0;padding:0}
+.sw select option{color:CanvasText;background:Canvas}
+.sw:focus-within{outline:2px solid var(--ink)}
+@media(hover:hover){.sw:hover{color:var(--ink);background:var(--press)}}
+input[type=checkbox]{appearance:none;flex:none;position:relative;width:18px;height:18px;margin:0;border:1.5px solid var(--edge);border-radius:6px;cursor:pointer;transition:background-color .15s,border-color .15s}
+input[type=checkbox]:checked{background:var(--c,var(--ink));border-color:var(--c,var(--ink))}
+input[type=checkbox]:checked::after{content:"";position:absolute;left:4.5px;top:1px;width:4px;height:8px;border:solid var(--k,var(--bg));border-width:0 2px 2px 0;transform:rotate(45deg)}
+input.switch[type=checkbox]{width:38px;height:23px;border:0;border-radius:99px;background:var(--edge)}
+input.switch[type=checkbox]:checked{background:light-dark(#248a3d,#30b350)}
+input.switch[type=checkbox]::after,input.switch[type=checkbox]:checked::after{content:"";position:absolute;left:2px;top:2px;width:19px;height:19px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transform:none;transition:transform .3s var(--ease)}
+input.switch[type=checkbox]:checked::after{transform:translateX(15px)}
+#chips:not(:empty)::before{content:"";width:1px;height:1.25rem;margin:0 4px;background:var(--edge);opacity:.6}
+#timedrow{padding:0 12px 0 8px}
+#chips button{gap:7px;padding:0 12px}
+#chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+i{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
+
+/* Messages float over the page, so the calendar never shifts under the pointer */
+#notice{position:fixed;z-index:20;left:50%;bottom:20px;display:flex;align-items:center;gap:6px;width:max-content;max-width:min(640px,calc(100vw - 32px));margin:0;padding:6px 6px 6px 18px;border-radius:24px;background:light-dark(#1d1d1fe6,#3a3a3ee6);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);color:#fff;font-weight:500;letter-spacing:.005em;box-shadow:0 8px 32px #0004;transform:translateX(-50%);transition:transform .4s var(--ease),opacity .25s,display .4s allow-discrete}
+#notice[hidden]{opacity:0;transform:translate(-50%,24px) scale(.96);pointer-events:none}
+@starting-style{#notice:not([hidden]){opacity:0;transform:translate(-50%,24px) scale(.96)}}
+#notice span{padding:6px 0}
+#notice button{flex:none;min-height:2.25rem;padding:0 14px;border-radius:99px;font-weight:600;background:#fff2}
+#notice .x{width:2.25rem;padding:0;background:none;font-size:1.25rem;line-height:1}
+#notice :focus-visible{outline-color:#fff}
+#notice.inline{position:static;width:auto;max-width:none;margin:0 16px 12px;padding:4px 16px;border-radius:12px;background:var(--fill);color:var(--ink);font-weight:400;box-shadow:none;transform:none;backdrop-filter:none;-webkit-backdrop-filter:none;transition:none}
+
+.scroll{flex:1 0 auto;display:flex;overflow-x:auto;padding:0 16px 14px 0}
+#grid{flex:1;min-width:800px;display:flex;flex-direction:column}
+.month{flex:1 0 auto;display:flex;border-top:1px solid var(--line);user-select:none;-webkit-user-select:none}
+.month h2{position:sticky;left:0;z-index:3;flex:0 0 60px;margin:0;padding:3px 0 0 16px;background:var(--bg);font-size:1rem;line-height:1.1;font-weight:700;letter-spacing:-.01em}
+.month.now h2{color:var(--now)}
 .days{flex:1;position:relative;display:grid;grid-template-columns:repeat(31,minmax(0,1fr))}
-.d{border-left:1px solid var(--line);padding:1px 0 0 3px;font-size:11px;line-height:15px;color:var(--soft);white-space:nowrap;overflow:hidden;font-stretch:80%}
+.d{border-left:1px solid var(--line);padding:1px 0 0 3px;font-size:10.5px;line-height:15px;letter-spacing:.01em;color:var(--soft);white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.d s,.d u{text-decoration:none}
+.d u{margin-left:2px}
 .d.we{background:var(--end)}
 .d.no{border-left-color:transparent}
-.d.today{box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink);font-weight:800}
-.ev{position:absolute;height:17px;padding:0;font-size:12px;line-height:17px;font-stretch:85%;font-weight:500;text-align:left}
-.ev b{position:absolute;top:1px;bottom:1px;border-radius:3px}
+.d.today{padding-left:1px;color:var(--now);font-weight:700}
+.d.today s{display:inline-block;min-width:15px;padding:0 3px;border-radius:8px;background:var(--now);color:light-dark(#fff,#111113);text-align:center}
+.can .d:not(.no){cursor:cell}
+@media(hover:hover){.can .d:not(.no):hover{box-shadow:inset 0 0 0 1px var(--edge)}}
+.days .d.d.sel,.can .d.d.sel:hover{background:var(--ink);color:var(--bg);box-shadow:none}
+.ev{position:absolute;height:17px;padding:0;font-size:12px;line-height:17px;font-weight:500;text-align:left}
+.ev b{position:absolute;top:1px;bottom:1px;border-radius:5px}
 .ev span{position:absolute;top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ev:hover span,.ev:focus-visible span{text-decoration:underline}
+@media(hover:hover){.ev:hover b{filter:brightness(1.08)}.ev:hover span{text-decoration:underline}}
+.ev:focus-visible{outline-offset:0;border-radius:5px}
+.ev:active b{filter:brightness(.86)}
 .ev.off{opacity:.12}
 .ev.declined span{text-decoration:line-through;opacity:.7}
-dialog{border:0;border-radius:6px;padding:22px 24px;width:min(420px,calc(100vw - 32px));background:var(--bg);color:var(--ink);box-shadow:0 12px 50px #0006;font-size:16px}
-dialog::backdrop{background:#0006}
-dialog h3{margin:0 0 8px;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
-dialog p{margin:4px 0;overflow-wrap:anywhere}
-dialog .act{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+.ev.mov{cursor:grab}
+.ev.lift{opacity:.3}
+.ev.fly{opacity:0}
+.ev.ghost{position:fixed;z-index:12;left:0;top:0;pointer-events:none;will-change:transform}
+.ghost b{box-shadow:0 5px 14px #0005,0 0 0 1px #fff3}
+.dragging,.dragging *{cursor:grabbing!important}
+#tag{position:fixed;z-index:13;pointer-events:none;padding:5px 11px;border-radius:99px;background:light-dark(#1d1d1f,#f5f5f7);color:var(--bg);font-size:.8125rem;font-weight:600;white-space:nowrap;box-shadow:0 4px 16px #0003}
+footer{display:flex;gap:18px;padding:0 16px 14px;color:var(--soft);font-size:.8125rem}
+footer a{color:inherit}
+
+/* Dialogs grow from whatever opened them and go back the same way. Transitions, unlike keyframes, can be reversed midway. */
+dialog{border:0;border-radius:20px;padding:22px 24px 20px;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);background:var(--sheet);color:var(--ink);box-shadow:0 0 0 1px light-dark(#0000,#fff2),0 24px 70px #0005;font-size:1rem;opacity:0;transform:scale(.9);pointer-events:none;transition:transform .35s var(--ease),opacity .2s,overlay .35s allow-discrete,display .35s allow-discrete}
+dialog[open]{opacity:1;transform:none;pointer-events:auto}
+dialog::backdrop{background:#0000;transition:background-color .3s,overlay .35s allow-discrete,display .35s allow-discrete}
+dialog[open]::backdrop{background:light-dark(#0004,#0009)}
+@starting-style{dialog[open]{opacity:0;transform:scale(.9)}dialog[open]::backdrop{background:#0000}}
+dialog h3{margin:0 0 10px;font-size:1.375rem;line-height:1.2;font-weight:700;letter-spacing:-.015em;overflow-wrap:anywhere}
+dialog p{margin:6px 0;overflow-wrap:anywhere}
 dialog a{color:inherit}
-dialog .act .ghost{background:none!important;color:inherit!important;border:1px solid var(--line)}
-dialog .act button{min-height:44px;padding:0 18px;background:var(--ink);color:var(--bg);border-radius:4px}
-@media(max-width:600px){#status{margin-left:0}}
+dialog .act{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:20px}
+dialog .act button{min-height:44px;padding:0 20px}
+dialog .act .ghostly{background:var(--fill);color:var(--ink)}
+#mv .act{flex-wrap:wrap;justify-content:flex-end}
+#mverr,#newerr,#adderr{color:var(--bad)}
+#mine div{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;overflow-wrap:anywhere}
+#newf .f{display:block;margin-top:12px;font-size:.8125rem;font-weight:500;color:var(--soft);cursor:auto}
+#newf .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+#newf .f input,#newf .f select,#addid{display:block;width:100%;height:44px;margin-top:4px;padding:0 12px;font:inherit;font-size:1rem;font-weight:400;color:var(--ink);background:var(--sheet);border:1px solid var(--edge);border-radius:10px}
+#newf #n-title{font-weight:600}
+#newf .sws{justify-content:space-between;min-height:44px;margin-top:10px}
+#newf .col{display:flex;align-items:center;gap:10px}
+#newf .col i{width:24px;height:24px;margin-top:4px}
+#n-note,#n-zone{color:var(--soft);font-size:.875rem}
+#n-cal:disabled{opacity:.7;cursor:default}
+#newf button:disabled{opacity:.5;cursor:default}
+
+@media(max-width:600px){
+  header{padding-bottom:6px}
+  header{gap:4px 8px}
+  #status{display:contents}
+  #msg{flex:1 1 calc(100% - 190px);margin:0;text-align:right}
+  #grid{min-width:960px}
+  .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-block:4px 12px}
+  .scroll{padding-right:12px}
+  dialog{width:100%;max-width:none;margin:auto 0 0;border-radius:20px 20px 0 0;padding-bottom:max(20px,env(safe-area-inset-bottom));opacity:1;transform:translateY(100%)}
+  @starting-style{dialog[open]{opacity:1;transform:translateY(100%)}}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::after{transition-duration:.01s!important}
+  dialog,dialog[open]{transform:none;transition:opacity .2s,overlay .2s allow-discrete,display .2s allow-discrete!important}
+  dialog:not([open]){opacity:0}
+  #notice,#notice[hidden]{transform:translateX(-50%);transition:opacity .2s,display .2s allow-discrete!important}
+  #notice.inline{transform:none}
+  :is(.plain,.main,.year button,#chips button,#notice button,dialog .act button):active{transform:none;opacity:.7}
+  @starting-style{dialog[open]{opacity:0;transform:none}#notice:not([hidden]){opacity:0;transform:translateX(-50%)}}
+}
+@media(prefers-reduced-transparency:reduce){header{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}#notice:not(.inline){background:light-dark(#1d1d1f,#3a3a3e);backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(prefers-contrast:more){:root{--soft:var(--ink);--line:var(--edge);--edge:var(--ink);--glass:var(--bg)}.plain,.cal,#timedrow,#chips button,#notice,dialog{outline:1px solid var(--ink)}}
+@media(forced-colors:active){input[type=checkbox],input.switch[type=checkbox]{appearance:auto}input[type=checkbox]::after{display:none}.ev b,i{forced-color-adjust:none}}
 </style>
 </head>
 <body>
-<header>
-  <div class="year"><button id="prev" aria-label="Previous year">‹</button><h1 id="yr"></h1><button id="next" aria-label="Next year">›</button></div>
-  <label><input type="checkbox" id="timed" checked> Timed events</label>
-  <div id="status"><span id="msg" role="status">Loading your calendars…</span><button id="newev" class="plain" hidden>New event</button><button id="refresh">Refresh</button><button id="signin" class="plain" hidden>Sign in with Google</button><button id="signout" class="plain" hidden>Sign out</button></div>
-  <div id="cals" role="group" aria-label="Calendars"></div>
-  <div id="chips" role="group" aria-label="Pick out one color"></div>
+<header id="bar">
+  <div class="year"><button id="prev" aria-label="Previous year"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6"/></svg></button><h1 id="yr"></h1><button id="next" aria-label="Next year"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7.5 4 6 6-6 6"/></svg></button></div>
+  <div id="status"><span id="msg" role="status">Loading your calendars…</span><button id="signout" class="plain" hidden>Sign out</button><button id="refresh" class="plain">Refresh</button><button id="newev" class="main" hidden>New event</button><button id="signin" class="main" hidden>Sign in with Google</button></div>
 </header>
-<p id="notice" role="alert" hidden></p>
+<div class="filters">
+  <div id="cals" role="group" aria-label="Calendars"></div>
+  <label id="timedrow"><input type="checkbox" class="switch" id="timed" checked> Timed events</label>
+  <div id="chips" role="group" aria-label="Pick out one color"></div>
+</div>
+<div id="notice" role="alert" hidden></div>
 <div class="scroll"><main id="grid"></main></div>
 <footer id="foot" hidden><a href="https://github.com/walrys/yearly-cal">Source code</a><a href="privacy.html">Privacy</a></footer>
 <dialog id="dlg" aria-labelledby="dt"><h3 id="dt"></h3><p id="dw"></p><p id="dl"></p><p id="dc"></p><p id="dr"></p><div class="act"><a id="da" target="_blank" rel="noopener">Open in Google Calendar</a><button id="dx">Close</button></div></dialog>
 <dialog id="new" aria-labelledby="nt"><form id="newf"><h3 id="nt">New event</h3>
 <label class="f">Title<input id="n-title" autocomplete="off" maxlength="1000"></label>
 <label class="f">Calendar<select id="n-cal"></select></label>
-<label><input type="checkbox" id="n-all" checked> All day</label>
+<label class="sws">All day<input type="checkbox" class="switch" id="n-all" checked></label>
 <div class="two">
 <label class="f">Starts<input type="date" id="n-from"></label><label class="f" id="n-t1">Start time<input type="time" id="n-start"></label>
 <label class="f">Ends<input type="date" id="n-to"></label><label class="f" id="n-t2">End time<input type="time" id="n-end"></label>
@@ -114,17 +184,17 @@ dialog .act button{min-height:44px;padding:0 18px;background:var(--ink);color:va
 <p id="n-zone"></p>
 <label class="f">Color<span class="col"><i id="n-sw"></i><select id="n-color"></select></span></label>
 <label class="f">Location (optional)<input id="n-loc" autocomplete="off"></label>
-<label id="n-mailrow"><input type="checkbox" id="n-mail"> Email guests about this change</label>
+<label id="n-mailrow" class="sws">Email guests about this change<input type="checkbox" class="switch" id="n-mail"></label>
 <p id="n-note"></p><p><a id="n-open" target="_blank" rel="noopener">Open in Google Calendar</a></p>
 <p id="newerr" role="alert"></p>
-<div class="act"><button type="button" id="n-cancel" class="ghost">Cancel</button><button id="n-save">Save</button></div></form></dialog>
+<div class="act"><button type="button" id="n-cancel" class="ghostly">Cancel</button><button id="n-save">Save</button></div></form></dialog>
 <dialog id="mv" aria-labelledby="mvt"><h3 id="mvt"></h3><p id="mvd"></p><p id="mvn"></p><p id="mverr" role="alert"></p>
-<div class="act"><button id="mv-no" class="ghost">Cancel</button><button id="mv-quiet" class="ghost">Move without emailing</button><button id="mv-go">Move</button></div></dialog>
+<div class="act"><button id="mv-no" class="ghostly">Cancel</button><button id="mv-quiet" class="ghostly">Move without emailing</button><button id="mv-go">Move</button></div></dialog>
 <div id="tag" hidden></div>
 <dialog id="add" aria-labelledby="at"><form id="addf"><h3 id="at">Add a shared calendar</h3>
 <p>For a calendar that isn't listed. Paste its calendar ID, which is often the owner's email address. In Google Calendar it's under the calendar's Settings and sharing → Integrate calendar.</p>
 <input id="addid" aria-label="Calendar ID" autocomplete="off" spellcheck="false"><p id="adderr" role="alert"></p><div id="mine"></div>
-<div class="act"><button type="button" id="addx" class="ghost">Close</button><button>Add calendar</button></div></form></dialog>
+<div class="act"><button type="button" id="addx" class="ghostly">Close</button><button>Add calendar</button></div></form></dialog>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -182,8 +252,8 @@ function calRow(all) {
   const items = [...cals, ...(all.some(x => x.e.eventType === 'BIRTHDAY') ? [{id:BDAY, name:'Birthdays'}] : [])];
   for (const c of items) {
     const p = pref(c.id), n = all.filter(x => srcOf(x.e) === c.id).length, bad = s?.failed.includes(c.id);
-    const box = el('div', 'cal' + (bad ? ' bad' : '')), sw = el('span','sw'), sel = el('select'), lab = el('label'), chk = el('input');
-    sw.style.background = hexOf(c.id); sw.title = 'Change color';
+    const box = el('div', 'cal' + (bad ? ' bad' : '') + (p.off ? ' out' : '')), sw = el('span','sw'), sel = el('select'), lab = el('label'), chk = el('input');
+    chk.style.setProperty('--c', hexOf(c.id)); chk.style.setProperty('--k', textOn(hexOf(c.id))); sw.title = 'Change color';
     if (googleHex(c.id)) sel.add(new Option('Google Calendar color', ''));
     for (const k of Object.keys(CAL)) sel.add(new Option(k, k));
     sel.value = p.color || ''; sel.setAttribute('aria-label', `Color for ${c.name}`);
@@ -192,7 +262,7 @@ function calRow(all) {
     chk.type = 'checkbox'; chk.checked = !p.off;
     chk.onchange = () => { p.off = !chk.checked; savePrefs(); draw(); };
     lab.append(chk, c.name + (c.main ? ' (main)' : ''), el('small','', bad ? 'not loaded' : n));
-    box.append(sw, lab); row.push(box);
+    box.append(lab, sw); row.push(box);
   }
   if (cals.length && !demo) { const b = el('button','plain','Add calendar'); b.onclick = openAdd; row.push(b); }
   const at = [...$('cals').children].findIndex(n => n.contains(document.activeElement)), tag = document.activeElement?.tagName;
@@ -214,6 +284,14 @@ function span(e) {
   return {allDay:false, a, b:Math.max(a, num(t) - (t.slice(11,16) === '00:00' ? 1 : 0))};
 }
 
+// Opens a dialog so that it grows out of whatever was pressed
+let press = null;
+for (const t of ['pointerdown','pointerup']) addEventListener(t, e => { press = [e.clientX, e.clientY]; }, true);
+addEventListener('keydown', () => { press = null; }, true);
+function reveal(d) {
+  const r = document.activeElement?.getBoundingClientRect(), [x, y] = press || (r?.width && document.activeElement !== document.body ? [r.left + r.width/2, r.top + r.height/2] : [innerWidth/2, innerHeight/2]);
+  d.showModal(); d.style.transformOrigin = `${x - d.offsetLeft}px ${y - d.offsetTop}px`;
+}
 const ctx = document.createElement('canvas').getContext('2d');
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const TOP = 17, LANE = 18;
@@ -233,16 +311,16 @@ function draw() {
   const grid = $("grid"), rows = [], narrow = grid.clientWidth < 1000; grid.replaceChildren();
   for (let m = 0; m < 12; m++) {
     const first = Date.UTC(year, m, 1) / 864e5, n = new Date(Date.UTC(year, m+1, 0)).getUTCDate();
-    const row = el('section','month'), days = el('div','days');
+    const row = el('section','month' + (today >= first && today < first + n ? ' now' : '')), days = el('div','days');
     for (let d = 0; d < 31; d++) {
       const w = (first + d + 4) % 7, ok = d < n;
-      const cell = el('div', 'd' + (ok ? (w % 6 ? '' : ' we') + (first+d === today ? ' today' : '') : ' no'), ok ? `${d+1} ${narrow ? DAY[w][0] : DAY[w]}` : '');
-      if (ok) cell.dataset.day = first + d;
+      const cell = el('div', 'd' + (ok ? (w % 6 ? '' : ' we') + (first+d === today ? ' today' : '') : ' no'));
+      if (ok) { cell.dataset.day = first + d; cell.append(el('s','',d+1), el('u','',narrow ? DAY[w][0] : DAY[w])); }
       days.append(cell);
     }
     row.append(el('h2','',MON[m]), days); grid.append(row); rows.push({days, first, n});
   }
-  ctx.font = '500 12px Archivo, Arial, sans-serif';
+  ctx.font = '500 12px ' + getComputedStyle(document.body).fontFamily;
   const W = rows[0].days.clientWidth, cw = W / 31;
   for (const {days, first, n} of rows) {
     const lanes = [];
@@ -274,6 +352,7 @@ function draw() {
     }
     days.style.minHeight = TOP + Math.max(lanes.length, 2)*LANE + 3 + 'px';
   }
+  hideFlying();
 }
 
 function chips(list) {
@@ -302,7 +381,7 @@ function show(x) {
   const why = fixed(x);
   if (!why) return openEdit(x);
   $('dr').textContent = why === 'off' ? '' : why; $('dr').hidden = why === 'off';
-  $('dlg').showModal();
+  reveal($('dlg'));
 }
 $('dx').onclick = () => $('dlg').close();
 $('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').close(); };
@@ -314,7 +393,7 @@ function openAdd() {
     b.onclick = () => { added = added.filter(x => x !== id); mem.set('added', JSON.stringify(added)); $('add').close(); load(); };
     d.append(el('span','',nameOf(id)), b); return d;
   }));
-  if (!$('add').open) $('add').showModal();
+  if (!$('add').open) reveal($('add'));
 }
 $('addx').onclick = () => $('add').close();
 $('addf').onsubmit = e => {
@@ -350,7 +429,16 @@ let token = null, signer = null, writer = null, onWrite = null, zone = Intl.Date
 try { token = JSON.parse(sessionStorage.getItem('yic-token')); } catch {}
 const signedIn = () => !!token && token.exp > Date.now();
 function setToken(t) { token = t; try { t ? sessionStorage.setItem('yic-token', JSON.stringify(t)) : sessionStorage.removeItem('yic-token'); } catch {} }
-const say = text => { $('notice').textContent = text; $('notice').hidden = !text; };
+// style: 'brief' goes away by itself, 'inline' sits in the page instead of floating over it
+let fading;
+function say(text, style) {
+  const n = $('notice'); clearTimeout(fading);
+  if (!text) { n.hidden = true; return; }
+  const x = el('button','x','×'); x.setAttribute('aria-label','Dismiss'); x.onclick = () => say('');
+  n.className = style === 'inline' ? style : ''; n.replaceChildren(el('span','',text), ...(style === 'inline' ? [] : [x])); n.hidden = false;
+  const later = ms => { fading = setTimeout(() => n.matches(':hover, :focus-within') ? later(3000) : say(''), ms); };
+  if (style === 'brief') later(15000);
+}
 
 async function api(path, params, method = 'GET', data) {
   const q = new URLSearchParams();
@@ -418,7 +506,7 @@ function sample() {
   draw(); buttons();
   $('msg').textContent = 'Sample events';
   say(CLIENT_ID ? 'This is a made-up year. Sign in with Google to see your own. Your events go straight from Google to this browser and are never sent anywhere else.'
-    : "This is a made-up year. Google sign-in isn't set up on this site yet.");
+    : "This is a made-up year. Google sign-in isn't set up on this site yet.", 'inline');
 }
 function startWeb() {
   $('foot').hidden = false;
@@ -477,7 +565,7 @@ function openNew(a, b) {
   $('n-all').checked = true; $('n-from').value = iso(a); $('n-to').value = iso(b);
   $('n-start').value = '09:00'; $('n-end').value = '10:00';
   $('n-zone').textContent = `Times are in ${zone.replace(/_/g,' ')}.`;
-  busy(false); times(); colors(); $('new').showModal(); $('n-title').focus();
+  busy(false); times(); colors(); reveal($('new')); $('n-title').focus();
 }
 // The same form, filled in from an event. Only what gets changed is sent, so everything else about the event stays as it is.
 function openEdit(x) {
@@ -496,7 +584,7 @@ function openEdit(x) {
   $('n-note').textContent = [e.recurringEventId && 'This event repeats. Your changes apply only to this date.', guests && 'Guests will see these changes on their calendars.'].filter(Boolean).join(' ');
   $('n-note').hidden = !$('n-note').textContent;
   const ok = /^https:\/\//.test(e.htmlLink || ''); $('n-open').hidden = !ok; if (ok) $('n-open').href = e.htmlLink;
-  draft.was = formState(); busy(false); times(); colors(); $('new').showModal();
+  draft.was = formState(); busy(false); times(); colors(); reveal($('new'));
 }
 const WHEN = ['n-from','n-to','n-start','n-end'];
 const formState = () => ({title:$('n-title').value, loc:$('n-loc').value, when:JSON.stringify([$('n-all').checked, ...WHEN.slice(0, $('n-all').checked ? 2 : 4).map(id => $(id).value)])});
@@ -590,7 +678,7 @@ function save() {
     const title = ev.send.summary || e.summary || '(No title)';
     if ($('notice').hidden) undoable(`Saved changes to “${title}”.`, async () => {
       try { await sendPatch(e, ev.back, notify); } catch { return say("The change couldn't be undone. You can edit the event again."); }
-      await load(); if ($('notice').hidden) say(`Undid the changes to “${title}”.`);
+      await load(); if ($('notice').hidden) say(`Undid the changes to “${title}”.`, 'brief');
     });
   };
   const send = mine.x ? sendEdit : async () => {
@@ -624,13 +712,13 @@ function follow({a, b}) {
 function undoable(text, undo) {
   const b = el('button','','Undo');
   b.onclick = () => { b.disabled = true; undo(); };
-  say(text); $('notice').append(b);
+  say(text, 'brief'); $('notice').querySelector('.x').before(b);
 }
 function added_(ev, cal) {
   undoable(`Added “${ev.summary}” to ${nameOf(cal)}.`, async () => {
     try { await api(`calendars/${encodeURIComponent(cal)}/events/${ev.id}`, {}, 'DELETE'); }
     catch (e) { if (e.status !== 404 && e.status !== 410) return say("That event couldn't be removed. You can delete it in Google Calendar."); }
-    await load(); if ($('notice').hidden) say(`Removed “${ev.summary}”.`);
+    await load(); if ($('notice').hidden) say(`Removed “${ev.summary}”.`, 'brief');
   });
 }
 
@@ -667,7 +755,7 @@ function move(x, days) {
     $('mv').close(); doMove(x, days, notify);
   });
   $('mv-go').onclick = () => go(guests ? 'all' : 'none'); $('mv-quiet').onclick = () => go('none');
-  $('mv').showModal();
+  reveal($('mv'));
 }
 $('mv-no').onclick = () => $('mv').close();
 function sendPatch(e, fields, sendUpdates) {
@@ -677,9 +765,13 @@ function sendPatch(e, fields, sendUpdates) {
 }
 async function doMove({e, s}, days, notify, undoing) {
   const title = e.summary || '(No title)', old = {start:e.start, end:e.end}, times = undoing || {start:shift(e.start, days), end:shift(e.end, days)};
+  const hop = t => { // show the event at its new dates, gliding there from wherever it is now
+    const k = keyOf(e), g = air || (flight?.k === k ? flight : ghostOf(barOf(k))); air = null;
+    place(t); draw(); if (g) glide(g, k);
+  };
   const place = t => { const list = store.get(year)?.events, i = list ? list.findIndex(y => y.id === e.id && y._cal === e._cal) : -1; if (i >= 0) list[i] = {...list[i], ...t}; };
   moving = true; say(''); $('msg').textContent = 'Moving…';
-  place(times); draw(); // show it straight away; the reload below confirms it
+  hop(times); // show it straight away; the reload below confirms it
   let problem = '';
   try { await sendPatch(e, times, notify); }
   catch (err) {
@@ -687,7 +779,7 @@ async function doMove({e, s}, days, notify, undoing) {
       server_unavailable:"Google Calendar didn't answer, so the move may not have gone through. Check the date shown.", rate_limited:'Too many requests just now. Wait a minute, then try again.'}[err.code]
       || "Google Calendar didn't allow this move" + (err.message ? `: ${err.message}` : '.');
     if (err.code === 'no_scope' && token) token.w = false;
-    place(old); draw();
+    hop(old);
   }
   for (const y of [...store.keys()]) if (y !== year) store.delete(y); // other years may hold the old date
   const a = s.a + days;
@@ -695,7 +787,7 @@ async function doMove({e, s}, days, notify, undoing) {
   await load(); moving = false;
   if (problem) return say(problem);
   if (!$('notice').hidden) return; // the reload had something to say
-  if (undoing) return say(`Moved “${title}” back to ${range(a, s.b + days)}.`);
+  if (undoing) return say(`Moved “${title}” back to ${range(a, s.b + days)}.`, 'brief');
   undoable(`Moved “${title}” to ${range(a, s.b + days)}.` + (e.recurringEventId ? ' Other dates in this repeating event stay as they are.' : ''),
     () => { if (!moving) doMove({e:{...e, ...times}, s:{a, b:s.b + days}}, -days, notify, old); });
 }
@@ -715,6 +807,58 @@ $('newev').onclick = () => {
   const n = new Date(), t = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())/864e5, d = n.getFullYear() === year ? t : Date.UTC(year,0,1)/864e5;
   openNew(d, d);
 };
+// ---- The bar in your hand ----
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), keyOf = e => e._cal + '|' + e.id;
+const barOf = k => [...$('grid').querySelectorAll('.ev')].find(b => keyOf(b._x.e) === k);
+let air = null, flight = null; // a bar just let go of, and the one gliding into place
+const put = g => { g.n.style.transform = `translate(${g.x}px,${g.y}px)`; };
+function ghostOf(btn) {
+  if (!btn) return null;
+  const r = btn.getBoundingClientRect(), n = btn.cloneNode(true), g = {n, x:r.left, y:r.top, vx:0, vy:0};
+  n.className = 'ev ghost' + (btn.classList.contains('declined') ? ' declined' : ''); n.style.left = n.style.top = ''; n.inert = true; n.removeAttribute('title');
+  put(g); document.body.append(n); return g;
+}
+function land() {
+  if (!flight) return;
+  cancelAnimationFrame(flight.raf); clearTimeout(flight.end); flight.n.remove(); flight = null;
+  $('grid').querySelector('.fly')?.classList.remove('fly');
+}
+// The real bar stays hidden while its copy is in the air, even if the year is redrawn meanwhile
+function hideFlying() { if (flight && !$('grid').querySelector('.fly')) barOf(flight.k)?.classList.add('fly'); }
+// A spring on each axis, starting at the pointer's own speed and aimed at wherever the real bar is now
+function glide(g, k, btn) {
+  if (flight && flight !== g) land();
+  cancelAnimationFrame(g.raf); clearTimeout(g.end);
+  $('grid').querySelector('.fly')?.classList.remove('fly');
+  flight = g; g.k = k; if (btn?.isConnected) btn.classList.add('fly'); hideFlying();
+  if (calm.matches) return land();
+  const w = 2*Math.PI/.35, damp = 2*.85*w; let then = performance.now();
+  const tick = now => {
+    const to = $('grid').querySelector('.fly')?.getBoundingClientRect(); if (!to) return land();
+    const dt = Math.min(Math.max(now - then, 0), 32)/4000; then = now;
+    for (let i = 0; i < 4; i++) {
+      g.vx += (w*w*(to.left - g.x) - damp*g.vx)*dt; g.x += g.vx*dt;
+      g.vy += (w*w*(to.top - g.y) - damp*g.vy)*dt; g.y += g.vy*dt;
+    }
+    if (Math.hypot(to.left - g.x, to.top - g.y) < .5 && Math.hypot(g.vx, g.vy) < 20) return land();
+    put(g); g.raf = requestAnimationFrame(tick);
+  };
+  g.raf = requestAnimationFrame(tick); g.end = setTimeout(land, 1200);
+}
+// Past the calendar's edge the bar follows less and less
+const give = (v, lo, hi) => { const o = v < lo ? v - lo : v > hi ? v - hi : 0; return v - o + o*.55*200/(200 + .55*Math.abs(o)); };
+function carry(e) {
+  const g = lift.g, r = $('grid').getBoundingClientRect();
+  g.x = lift.gx + give(e.clientX, r.left, r.right) - lift.px; g.y = lift.gy + give(e.clientY, r.top, r.bottom) - lift.py; put(g);
+  lift.trail.push([e.timeStamp, g.x, g.y]); while (lift.trail.length > 2 && e.timeStamp - lift.trail[0][0] > 80) lift.trail.shift();
+}
+// Let go of the bar, keeping the speed it had
+function release(l, at) {
+  const a = l.trail[0], b = l.trail.at(-1), t = (b[0] - a[0])/1000;
+  if (t > 0 && at - b[0] < 60) { l.g.vx = (b[1] - a[1])/t; l.g.vy = (b[2] - a[2])/t; }
+  return l.g;
+}
+function cancelLift() { const l = drop(); if (l?.on) glide(l.g, keyOf(l.x.e), l.btn); }
 // Click a day, or drag across days with a mouse, to start an event there
 let drag = null, lift = null, justDragged = false;
 const dayAt = e => { const d = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.dataset?.day); return d ? +d.dataset.day : null; };
@@ -731,18 +875,25 @@ addEventListener('pointermove', e => {
   if (!lift.on) {
     if (Math.hypot(e.clientX - lift.px, e.clientY - lift.py) < 6) return;
     const why = fixed(lift.x);
-    if (why || lift.from === null) { lift = null; justDragged = true; if (why) say(why); return; }
+    if (why || lift.from === null) { lift = null; justDragged = true; if (why) say(why, 'brief'); return; }
+    land(); lift.g = ghostOf(lift.btn); lift.gx = lift.g.x; lift.gy = lift.g.y; lift.trail = [];
     lift.on = true; lift.btn.classList.add('lift'); document.body.classList.add('dragging');
   }
+  carry(e);
   const d = dayAt(e), by = d === null ? 0 : d - lift.from; // off the calendar means no move
   lift.by = by; paint();
   const t = $('tag'), {s} = lift.x; t.textContent = by ? range(s.a + by, s.b + by) : 'Not moved'; t.hidden = false;
   t.style.left = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8) + 'px'; t.style.top = Math.min(e.clientY + 18, innerHeight - 40) + 'px';
 });
-addEventListener('pointerup', () => { if (!lift) return; const l = drop(); if (l.on) { justDragged = true; move(l.x, l.by); } });
-addEventListener('pointercancel', drop);
+addEventListener('pointerup', e => {
+  if (!lift) return;
+  const l = drop(); if (!l.on) return;
+  justDragged = true; air = release(l, e.timeStamp); move(l.x, l.by);
+  if (air) { const g = air; air = null; glide(g, keyOf(l.x.e), l.btn); } // not moved, or waiting for an answer: back home
+});
+addEventListener('pointercancel', cancelLift);
 addEventListener('pointerdown', () => { justDragged = false; }, true);
-addEventListener('keydown', e => { if (e.key === 'Escape' && (lift || drag)) { if (lift?.on) justDragged = true; drag = null; drop(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && (lift || drag)) { if (lift?.on) justDragged = true; drag = null; cancelLift(); } });
 addEventListener('click', e => { if (justDragged && e.detail) { justDragged = false; if (e.target.closest?.('.ev')) { e.stopPropagation(); e.preventDefault(); } } }, true); // letting go isn't a click
 $('grid').addEventListener('pointerdown', e => {
   if (e.button || e.pointerType !== 'mouse' || drag || lift) return;
@@ -800,7 +951,7 @@ async function load() {
   }
   if (WEB) buttons();
   const me = ++run, y = year, had = store.get(y), alive = () => me === run;
-  $('notice').hidden = true; $('msg').textContent = had ? 'Refreshing…' : 'Loading your calendars…';
+  say(''); $('msg').textContent = had ? 'Refreshing…' : 'Loading your calendars…';
   try {
     if (!WEB) {
       mcp ||= await window.claude.use('mcp');
@@ -827,13 +978,12 @@ async function load() {
     cals = found;
     store.set(y, {events:found.flatMap(c => parts.get(c.id)), failed, at:Date.now()});
     draw(); stamp(); newButton();
-    if (failed.length) { $('notice').textContent = `Couldn't load ${failed.map(nameOf).join(', ')}. The other calendars are up to date. Press Refresh to try again.`; $('notice').hidden = false; }
+    if (failed.length) { say(`Couldn't load ${failed.map(nameOf).join(', ')}. The other calendars are up to date. Press Refresh to try again.`); }
   } catch (e) {
     if (!alive()) return;
     const code = e?.code;
     if (DENIED.includes(code)) { ++run; store.clear(); cals = []; draw(); if (WEB) { setToken(null); buttons(); } }
-    $('notice').textContent = HELP[code] || (code === 'held_export' && e.message) || (DENIED.includes(code) ? 'Open this page on claude.ai, signed in, to load your calendars.' : "Your calendars couldn't be loaded. Press Refresh to try again.");
-    $('notice').hidden = false;
+    say(HELP[code] || (code === 'held_export' && e.message) || (DENIED.includes(code) ? 'Open this page on claude.ai, signed in, to load your calendars.' : "Your calendars couldn't be loaded. Press Refresh to try again."));
     if (store.has(y)) stamp(); else $('msg').textContent = 'Not loaded';
   }
 }
@@ -841,9 +991,12 @@ function stamp() {
   const s = store.get(year), odd = s.events.filter(e => !e._label && (e.eventLabelId || e.colorId) && !EVENT[e.colorId]).length;
   $('msg').textContent = `Updated ${new Date(s.at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}` + (odd ? `. ${odd} with an unrecognized color shown in the calendar's color` : '');
 }
+let slide;
 function go(y) {
   if (y === year) return;
-  year = y; draw(); load();
+  const way = Math.sign(y - year); land(); year = y; draw(); load();
+  slide?.cancel();
+  slide = $('grid').animate([{opacity:.2, ...(!calm.matches && {transform:`translateX(${way*14}px)`})}, {opacity:1, transform:'none'}], {duration:350, easing:'cubic-bezier(.32,.72,0,1)'});
 }
 const step = d => { const y = year + d; history.replaceState(null, '', '#' + y); go(y); };
 $('prev').onclick = () => step(-1);
@@ -852,11 +1005,12 @@ addEventListener('hashchange', () => go(hashYear()));
 $('refresh').onclick = load;
 document.addEventListener('visibilitychange', () => { const s = store.get(year); if (!document.hidden && s && Date.now() - s.at > 3e5) load(); });
 
+const edge = () => $('bar').classList.toggle('over', scrollY > 4);
+addEventListener('scroll', edge, {passive:true}); edge();
 let last = 0;
 const ro = new ResizeObserver(() => { const w = $('grid').clientWidth; if (w !== last) { last = w; draw(); } });
 if (WEB) startWeb();
 draw(); ro.observe($('grid'));
-document.fonts?.ready.then(draw);
 load();
 }
 </script>
