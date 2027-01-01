@@ -17,7 +17,9 @@ It's inspired by [Yearbird](https://yearbird.com) and adds event colors. It isn'
 - Opens an event's date, time, location and Google Calendar link when you click it
 - Steps between years, and supports light and dark mode
 
-It only reads your calendars. It never changes them.
+On the website you can also add events: click a day, drag across several, or press **New event**. It never edits or deletes your existing events.
+
+Viewing needs read-only access. The page asks for permission to edit events only the first time you save one.
 
 ## Use the website
 
@@ -31,7 +33,7 @@ It's free and has no server or build step.
 
 1. Fork this repository. In the fork, go to **Settings → Pages**, choose **Deploy from a branch**, then `main` and `/ (root)`. Your site will be at `https://YOUR-NAME.github.io/yearly-cal/`.
 2. In [Google Cloud](https://console.cloud.google.com/), create a project and turn on the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
-3. Set up the [Google Auth Platform](https://console.cloud.google.com/auth/overview) with the **External** audience. Under **Audience**, add yourself and anyone else who'll use it as test users. Under **Data Access**, add the scope `https://www.googleapis.com/auth/calendar.readonly`.
+3. Set up the [Google Auth Platform](https://console.cloud.google.com/auth/overview) with the **External** audience. Under **Audience**, add yourself and anyone else who'll use it as test users. Under **Data Access**, add the scopes `https://www.googleapis.com/auth/calendar.readonly` and `https://www.googleapis.com/auth/calendar.events`.
 4. Under **Clients**, create a **Web application** client. Add `https://YOUR-NAME.github.io` under **Authorized JavaScript origins**, with no path and no slash at the end.
 5. Copy the client ID into `CLIENT_ID` near the top of the script in `index.html`, and commit.
 
@@ -46,11 +48,11 @@ The same file works as a [Claude](https://claude.ai) artifact, using Claude's Go
 
    > Publish the attached index.html as an artifact without changing it. Declare the `mcp` capability for the server "Google Calendar" with the tools `list_calendars` and `list_events`.
 
-3. Open the artifact and press **Allow**.
+3. Open the artifact and press **Allow**. This version is view-only.
 
 The connector doesn't pass on custom event labels, so those events may show a different color. It doesn't share calendars' overall colors either, so click each calendar's colored square once to match it to Google.
 
 ## Good to know
 
 - **Missing calendar:** press **Add calendar** and paste its calendar ID, found in Google Calendar under **Settings and sharing → Integrate calendar**. You need access to that calendar.
-- **Privacy:** events go straight from Google to your browser and aren't stored. See the [privacy page](https://walrys.github.io/yearly-cal/privacy.html).
+- **Privacy:** events go straight between Google and your browser and aren't stored by this site. See the [privacy page](https://walrys.github.io/yearly-cal/privacy.html).
