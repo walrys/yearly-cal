@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Year in color</title>
-<meta name="claude:search" content="A one-page year planner that shows a whole year of events from all your Google calendars, one row per month and one column per day, each in its own event color. Step between years, switch each calendar, birthdays and timed events on or off, set calendar colors, pick out one color, click an event for details, and, on the website version, click or drag across days to add an event. Also known as a linear calendar, annual wall planner or year at a glance, similar to Yearbird.">
+<meta name="claude:search" content="A one-page year planner that shows a whole year of events from all your Google calendars, one row per month and one column per day, each in its own event color. Step between years, switch each calendar, birthdays and timed events on or off, set calendar colors, pick out one color, click an event for details, and, on the website version, click or drag across days to add an event, drag an event to move it, and click one to edit it. Also known as a linear calendar, annual wall planner or year at a glance, similar to Yearbird.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..112,400..800&display=swap">
 <style>
@@ -44,6 +44,12 @@ i{display:inline-block;width:13px;height:13px;border-radius:3px;flex:none}
 .can .d:not(.no){cursor:cell}
 .can .d:not(.no):hover{box-shadow:inset 0 0 0 1px var(--soft)}
 .d.sel,.can .d.sel:hover{background:var(--ink);color:var(--bg);box-shadow:none}
+.ev.mov{cursor:grab}
+.dragging,.dragging *{cursor:grabbing!important}
+.ev.lift{opacity:.35}
+#tag{position:fixed;z-index:5;pointer-events:none;padding:4px 9px;border-radius:4px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;white-space:nowrap}
+#mv .act{flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#mverr{color:light-dark(#b3001b,#ff8a8a)}
 .month{user-select:none;-webkit-user-select:none}
 #notice button{margin-left:12px;padding:0;color:inherit;text-decoration:underline;font-weight:600}
 #newf .f{display:block;margin-top:10px;font-size:14px;cursor:auto}
@@ -51,6 +57,8 @@ i{display:inline-block;width:13px;height:13px;border-radius:3px;flex:none}
 #newf .f input,#newf .f select{display:block;width:100%;height:44px;margin-top:3px;padding:0 10px;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--soft);border-radius:4px}
 #newf .col{display:flex;align-items:center;gap:10px}
 #newf .col i{width:24px;height:24px;margin-top:3px}
+#n-note{color:var(--soft);font-size:14px}
+#n-cal:disabled{opacity:.65;cursor:default}
 #newerr{color:light-dark(#b3001b,#ff8a8a)}
 #newf button:disabled{opacity:.5;cursor:default}
 footer{display:flex;gap:18px;padding:0 16px 12px;color:var(--soft);font-size:13px}
@@ -94,7 +102,7 @@ dialog .act button{min-height:44px;padding:0 18px;background:var(--ink);color:va
 <p id="notice" role="alert" hidden></p>
 <div class="scroll"><main id="grid"></main></div>
 <footer id="foot" hidden><a href="https://github.com/walrys/yearly-cal">Source code</a><a href="privacy.html">Privacy</a></footer>
-<dialog id="dlg" aria-labelledby="dt"><h3 id="dt"></h3><p id="dw"></p><p id="dl"></p><p id="dc"></p><div class="act"><a id="da" target="_blank" rel="noopener">Open in Google Calendar</a><button id="dx">Close</button></div></dialog>
+<dialog id="dlg" aria-labelledby="dt"><h3 id="dt"></h3><p id="dw"></p><p id="dl"></p><p id="dc"></p><p id="dr"></p><div class="act"><a id="da" target="_blank" rel="noopener">Open in Google Calendar</a><button id="dx">Close</button></div></dialog>
 <dialog id="new" aria-labelledby="nt"><form id="newf"><h3 id="nt">New event</h3>
 <label class="f">Title<input id="n-title" autocomplete="off" maxlength="1000"></label>
 <label class="f">Calendar<select id="n-cal"></select></label>
@@ -106,8 +114,13 @@ dialog .act button{min-height:44px;padding:0 18px;background:var(--ink);color:va
 <p id="n-zone"></p>
 <label class="f">Color<span class="col"><i id="n-sw"></i><select id="n-color"></select></span></label>
 <label class="f">Location (optional)<input id="n-loc" autocomplete="off"></label>
+<label id="n-mailrow"><input type="checkbox" id="n-mail"> Email guests about this change</label>
+<p id="n-note"></p><p><a id="n-open" target="_blank" rel="noopener">Open in Google Calendar</a></p>
 <p id="newerr" role="alert"></p>
 <div class="act"><button type="button" id="n-cancel" class="ghost">Cancel</button><button id="n-save">Save</button></div></form></dialog>
+<dialog id="mv" aria-labelledby="mvt"><h3 id="mvt"></h3><p id="mvd"></p><p id="mvn"></p><p id="mverr" role="alert"></p>
+<div class="act"><button id="mv-no" class="ghost">Cancel</button><button id="mv-quiet" class="ghost">Move without emailing</button><button id="mv-go">Move</button></div></dialog>
+<div id="tag" hidden></div>
 <dialog id="add" aria-labelledby="at"><form id="addf"><h3 id="at">Add a shared calendar</h3>
 <p>For a calendar that isn't listed. Paste its calendar ID, which is often the owner's email address. In Google Calendar it's under the calendar's Settings and sharing → Integrate calendar.</p>
 <input id="addid" aria-label="Calendar ID" autocomplete="off" spellcheck="false"><p id="adderr" role="alert"></p><div id="mine"></div>
@@ -255,6 +268,7 @@ function draw() {
       bar.style.cssText = `left:${x0-from}px;width:${x1-x0}px;background:${x.c.hex}`;
       t.style.cssText = `left:${tx-from}px;width:${width}px;` + (inside ? `color:${textOn(x.c.hex)}` : from < x0 ? 'text-align:right' : '');
       btn.append(bar, t); btn.title = title; btn.setAttribute('aria-label', `${title}, ${when(x)}`);
+      btn._x = x; if (!fixed(x)) btn.classList.add('mov');
       btn.onclick = () => show(x);
       days.append(btn);
     }
@@ -285,6 +299,9 @@ function show(x) {
   $('dl').textContent = x.e.location || ''; $('dl').hidden = !x.e.location;
   const i = el('i'); i.style.background = x.c.hex; $('dc').replaceChildren(i, ` ${nameOf(srcOf(x.e))}` + (x.c.key === 'cal' ? '' : `, ${x.c.name}`));
   const ok = /^https:\/\//.test(x.e.htmlLink || ''); $('da').hidden = !ok; if (ok) $('da').href = x.e.htmlLink;
+  const why = fixed(x);
+  if (!why) return openEdit(x);
+  $('dr').textContent = why === 'off' ? '' : why; $('dr').hidden = why === 'off';
   $('dlg').showModal();
 }
 $('dx').onclick = () => $('dlg').close();
@@ -374,7 +391,7 @@ const google_ = {
     const y = +startTime.slice(0,4), from = Date.UTC(y,0,1)/864e5, to = Date.UTC(y+1,0,1)/864e5;
     const [labels, d] = await Promise.all([labelsOf(calendarId), api(`calendars/${encodeURIComponent(calendarId)}/events`, {
       timeMin:`${y-1}-12-31T00:00:00Z`, timeMax:`${y+1}-01-02T00:00:00Z`, timeZone:zone, singleEvents:true, orderBy:'startTime', maxResults:2500, pageToken,
-      fields:'nextPageToken,summary,accessRole,items(id,status,summary,location,htmlLink,colorId,eventLabelId,eventType,start,end,attendees(self,responseStatus))'})]);
+      fields:'nextPageToken,summary,accessRole,items(id,status,summary,location,htmlLink,colorId,eventLabelId,eventType,start,end,recurringEventId,guestsCanModify,locked,organizer(self),attendees(self,responseStatus))'})]);
     const events = (d.items || []).filter(e => e.eventType !== 'workingLocation').map(e => ({...e, _label:labels.get(e.eventLabelId), ...(e.eventType === 'birthday' && {eventType:'BIRTHDAY'})}))
       .filter(e => { const s = span(e); return s && s.b >= from && s.a < to; });
     return {events, summary:d.summary, accessRole:d.accessRole, nextPageToken:d.nextPageToken};
@@ -414,9 +431,9 @@ function startWeb() {
         callback(x) {
           const ok = !x.error && x.access_token && o.hasGrantedAllScopes(x, SCOPE);
           if (ok) { keep(x); buttons(); }
-          onWrite?.(ok && token.w ? '' : "Google didn't give permission to add events. Press Save to try again, and tick the box for editing events if Google shows one.");
+          onWrite?.(ok && token.w ? '' : "Google didn't give permission to change your calendar. Try again, and tick the box for editing events if Google shows one.");
         },
-        error_callback(x) { onWrite?.(x?.type === 'popup_failed_to_open' ? 'Your browser blocked the Google window. Allow pop-ups for this site, then press Save again.' : 'The Google window was closed before it finished. Press Save to try again.'); }});
+        error_callback(x) { onWrite?.(x?.type === 'popup_failed_to_open' ? 'Your browser blocked the Google window. Allow pop-ups for this site, then try again.' : 'The Google window was closed before it finished. Try again.'); }});
       signer = o.initTokenClient({client_id:CLIENT_ID, scope:SCOPE,
         callback(x) {
           if (x.error || !x.access_token) return say(x.error === 'access_denied' ? "Google didn't give this page access to your calendar. Sign in again to allow it." : "Google sign-in didn't finish. Try again.");
@@ -449,37 +466,90 @@ const iso = d => new Date(d*864e5).toISOString().slice(0,10); // d counts whole 
 let draft = null; // {id} of the event being written; the same ID is reused if a save is retried
 
 function openNew(a, b) {
-  if (!canAdd()) return;
+  if (!canAdd() || document.querySelector('dialog[open]')) return;
   const list = addable(), last = mem.get('newcal','');
   draft = {id:[...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2,'0')).join('')};
   $('n-cal').replaceChildren(...list.map(c => new Option(c.name, c.id)));
   $('n-cal').value = (list.find(c => c.id === last) || list.find(c => c.main) || list[0]).id;
+  $('n-cal').disabled = false; $('nt').textContent = 'New event';
+  for (const id of ['n-mailrow','n-note','n-open']) $(id).hidden = true;
   $('n-title').value = $('n-loc').value = $('newerr').textContent = '';
   $('n-all').checked = true; $('n-from').value = iso(a); $('n-to').value = iso(b);
   $('n-start').value = '09:00'; $('n-end').value = '10:00';
   $('n-zone').textContent = `Times are in ${zone.replace(/_/g,' ')}.`;
   busy(false); times(); colors(); $('new').showModal(); $('n-title').focus();
 }
+// The same form, filled in from an event. Only what gets changed is sent, so everything else about the event stays as it is.
+function openEdit(x) {
+  if (moving || document.querySelector('dialog[open]')) return;
+  const {e, s} = x, t = d => e[d]?.dateTime?.slice(11,16);
+  draft = {id:e.id, x, color:null};
+  $('nt').textContent = 'Edit event';
+  $('n-cal').replaceChildren(new Option(nameOf(e._cal), e._cal)); $('n-cal').disabled = true;
+  $('n-title').value = e.summary || ''; $('n-loc').value = e.location || ''; $('newerr').textContent = '';
+  $('n-all').checked = s.allDay;
+  $('n-from').value = iso(s.a); $('n-to').value = s.allDay ? iso(s.b) : e.end.dateTime.slice(0,10);
+  $('n-start').value = t('start') || '09:00'; $('n-end').value = t('end') || '10:00';
+  $('n-zone').textContent = `Times are in ${zone.replace(/_/g,' ')}.`;
+  const guests = (e.attendees || []).some(p => !p.self);
+  $('n-mailrow').hidden = !guests; $('n-mail').checked = guests;
+  $('n-note').textContent = [e.recurringEventId && 'This event repeats. Your changes apply only to this date.', guests && 'Guests will see these changes on their calendars.'].filter(Boolean).join(' ');
+  $('n-note').hidden = !$('n-note').textContent;
+  const ok = /^https:\/\//.test(e.htmlLink || ''); $('n-open').hidden = !ok; if (ok) $('n-open').href = e.htmlLink;
+  draft.was = formState(); busy(false); times(); colors(); $('new').showModal();
+}
+const WHEN = ['n-from','n-to','n-start','n-end'];
+const formState = () => ({title:$('n-title').value, loc:$('n-loc').value, when:JSON.stringify([$('n-all').checked, ...WHEN.slice(0, $('n-all').checked ? 2 : 4).map(id => $(id).value)])});
+// A wall-clock time in one zone as an exact instant
+function instant(wall, timeZone) {
+  const guess = Date.parse(wall + 'Z'), seen = at => Date.parse(new Intl.DateTimeFormat('sv-SE', {timeZone, hourCycle:'h23', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'}).format(at).replace(' ','T') + 'Z');
+  const at = guess - (seen(guess) - guess);
+  return new Date(at - (seen(at) - guess)).toISOString();
+}
+// What to send, and what would put it back
+function readEdit() {
+  const {x:{e}, was} = draft, now = formState(), send = {}, back = {}, whole = t => t.date ? {date:t.date, dateTime:null, timeZone:null} : {date:null, dateTime:t.dateTime, timeZone:t.timeZone || zone};
+  if (now.title !== was.title) { if (!now.title.trim()) throw ['n-title', 'Give the event a title.']; send.summary = now.title.trim(); back.summary = e.summary || ''; }
+  if (now.loc !== was.loc) { send.location = now.loc.trim(); back.location = e.location || ''; }
+  if (now.when !== was.when) {
+    const f = readForm(true);
+    for (const d of ['start','end']) {
+      send[d] = f[d].date ? whole(f[d]) : {date:null, dateTime:instant(f[d].dateTime, zone), timeZone:e[d].timeZone || zone};
+      back[d] = whole(e[d]);
+    }
+  }
+  const c = choices[+$('n-color').value];
+  if (draft.color && c && c !== draft.color) { Object.assign(send, c.set); Object.assign(back, draft.color.set); }
+  return {send, back};
+}
 const times = () => { for (const id of ['n-t1','n-t2','n-zone']) $(id).hidden = $('n-all').checked; };
 const busy = on => { $('n-save').disabled = on; $('n-save').textContent = on ? 'Saving…' : 'Save'; };
 let choices = [];
 async function colors() {
   const id = $('n-cal').value, base = {name:'Calendar color', hex:hexOf(id)};
-  const fill = list => {
-    choices = [base, ...list];
-    $('n-color').replaceChildren(...choices.map((c, i) => new Option(c.name, i))); swatch();
+  const e = draft?.x?.e, mine = draft;
+  const fill = (list, clear) => {
+    choices = [{...base, set:e ? clear : undefined}, ...list];
+    let at = 0;
+    if (e && clear) {
+      at = choices.findIndex(c => c.set && (e._label ? c.set.eventLabelId === e.eventLabelId : e.colorId && c.set.colorId === e.colorId));
+      if (at < 0 && !e._label && !EVENT[e.colorId]) at = 0;
+      if (at < 0) { const c = colorOf(e); at = choices.push({name:c.name, hex:c.hex, set:{colorId:e.colorId}}) - 1; } // an older color this calendar no longer lists
+      mine.color = choices[at];
+    }
+    $('n-color').replaceChildren(...choices.map((c, i) => new Option(c.name, i))); $('n-color').value = at; $('n-color').disabled = !!e && !clear; swatch();
   };
   fill([]);
   let labels; try { labels = await labelsOf(id); } catch { labels = new Map(); }
-  if (id !== $('n-cal').value) return;
+  if (id !== $('n-cal').value || mine !== draft) return;
   fill(labels.size ? [...labels].map(([k, l]) => ({name:labelColor(l).name, hex:l.hex, set:{eventLabelId:k}}))
-    : Object.entries(EVENT).map(([k, [name, hex]]) => ({name, hex, set:{colorId:k}})));
+    : Object.entries(EVENT).map(([k, [name, hex]]) => ({name, hex, set:{colorId:k}})), labels.size ? {eventLabelId:''} : {colorId:null});
 }
 const swatch = () => { $('n-sw').style.background = choices[+$('n-color').value]?.hex || ''; };
 
-function readForm() {
+function readForm(timesOnly) {
   const v = id => $(id).value, title = v('n-title').trim(), all = $('n-all').checked;
-  if (!title) throw ['n-title', 'Give the event a title.'];
+  if (!title && !timesOnly) throw ['n-title', 'Give the event a title.'];
   if (!/^\d{4}-\d\d-\d\d$/.test(v('n-from'))) throw ['n-from', 'Choose a start date.'];
   if (!/^\d{4}-\d\d-\d\d$/.test(v('n-to'))) throw ['n-to', 'Choose an end date.'];
   if (!all && !v('n-start')) throw ['n-start', 'Choose a start time.'];
@@ -491,12 +561,39 @@ function readForm() {
     start:all ? {date:from} : {dateTime:full(from), timeZone:zone},
     end:all ? {date:iso(num(to) + 1)} : {dateTime:full(to), timeZone:zone}}; // Google's all-day end is the day after
 }
+// Runs then('') once the page may change events, or then(problem). Call it from a click: Google may open a window.
+function withWrite(then) {
+  if (signedIn() && token.w) return then('');
+  if (!writer) return then('Google sign-in is still loading. Try again in a moment.');
+  onWrite = problem => { onWrite = null; then(problem); };
+  const me = cals.find(c => c.main)?.id;
+  writer.requestAccessToken({prompt:'', ...(me && {login_hint:me})});
+}
 function save() {
   const mine = draft; let ev;
   $('newerr').textContent = '';
-  try { ev = readForm(); } catch (e) { if (!Array.isArray(e)) throw e; $('newerr').textContent = e[1]; $(e[0]).focus(); return; }
-  const cal = $('n-cal').value, fail = text => { if (draft === mine) { busy(false); $('newerr').textContent = text; } };
-  const send = async () => {
+  try { ev = mine.x ? readEdit() : readForm(); } catch (e) { if (!Array.isArray(e)) throw e; $('newerr').textContent = e[1]; $(e[0]).focus(); return; }
+  if (mine.x && !Object.keys(ev.send).length) return $('new').close(); // nothing changed
+  const cal = $('n-cal').value, notify = !$('n-mailrow').hidden && $('n-mail').checked ? 'all' : 'none', fail = text => { if (draft === mine) { busy(false); $('newerr').textContent = text; } };
+  const sendEdit = async () => {
+    const {e} = mine.x;
+    try { await sendPatch(e, ev.send, notify); }
+    catch (err) {
+      if (err.code === 'no_scope' && token) token.w = false;
+      return fail(err.status === 404 || err.status === 410 ? 'This event is no longer in Google Calendar.' : {signed_out:'Your Google sign-in has expired. Press Save again to sign in.', no_scope:'Google needs your permission to edit events. Press Save again to allow it.',
+        server_unavailable:"Google Calendar didn't answer. Press Save to try again.", rate_limited:'Too many requests just now. Wait a minute, then press Save.'}[err.code] || "Google Calendar didn't accept this change" + (err.message ? `: ${err.message}` : '.'));
+    }
+    if (draft === mine) { draft = null; $('new').close(); }
+    for (const y of [...store.keys()]) if (y !== year) store.delete(y);
+    if (ev.send.start) follow(span({start:clean(ev.send.start), end:clean(ev.send.end)}));
+    await load();
+    const title = ev.send.summary || e.summary || '(No title)';
+    if ($('notice').hidden) undoable(`Saved changes to “${title}”.`, async () => {
+      try { await sendPatch(e, ev.back, notify); } catch { return say("The change couldn't be undone. You can edit the event again."); }
+      await load(); if ($('notice').hidden) say(`Undid the changes to “${title}”.`);
+    });
+  };
+  const send = mine.x ? sendEdit : async () => {
     try { await api(`calendars/${encodeURIComponent(cal)}/events`, {eventLabelVersion:1}, 'POST', ev); }
     catch (e) {
       if (e.status !== 409) { // 409: an earlier try did get through
@@ -516,22 +613,93 @@ function save() {
     if ($('notice').hidden) added_(ev, cal);
   };
   busy(true);
-  if (signedIn() && token.w) return send();
-  if (!writer) return fail('Google sign-in is still loading. Try again in a moment.');
-  onWrite = problem => { onWrite = null; if (draft !== mine) return; problem ? fail(problem) : send(); };
-  const me = cals.find(c => c.main)?.id;
-  writer.requestAccessToken({prompt:'', ...(me && {login_hint:me})});
+  withWrite(problem => { if (draft === mine) problem ? fail(problem) : send(); });
+}
+const clean = t => t.date ? {date:t.date} : {dateTime:t.dateTime};
+// Turn to the year an event now falls in, if it has left the one on screen
+function follow({a, b}) {
+  if (b >= Date.UTC(year,0,1)/864e5 && a < Date.UTC(year+1,0,1)/864e5) return;
+  year = +iso(a).slice(0,4); history.replaceState(null, '', '#' + year); draw();
+}
+function undoable(text, undo) {
+  const b = el('button','','Undo');
+  b.onclick = () => { b.disabled = true; undo(); };
+  say(text); $('notice').append(b);
 }
 function added_(ev, cal) {
-  const b = el('button','','Undo');
-  b.onclick = async () => {
-    b.disabled = true;
+  undoable(`Added “${ev.summary}” to ${nameOf(cal)}.`, async () => {
     try { await api(`calendars/${encodeURIComponent(cal)}/events/${ev.id}`, {}, 'DELETE'); }
     catch (e) { if (e.status !== 404 && e.status !== 410) return say("That event couldn't be removed. You can delete it in Google Calendar."); }
     await load(); if ($('notice').hidden) say(`Removed “${ev.summary}”.`);
-  };
-  say(`Added “${ev.summary}” to ${nameOf(cal)}.`); $('notice').append(b);
+  });
 }
+
+// ---- Moving events to other dates (website version) ----
+let moving = false;
+// Why an event can't be moved, or '' if it can
+function fixed({e}) {
+  if (!WEB || demo) return 'off';
+  if (e.eventType === 'BIRTHDAY') return "Birthdays can't be changed here.";
+  if (!cals.find(c => c.id === e._cal)?.canAdd) return `${nameOf(e._cal)} is view-only, so its events can't be changed.`;
+  if (e.eventType === 'fromGmail') return "Events created from Gmail can only be changed in Google Calendar.";
+  if (e.locked || (e.organizer && !e.organizer.self && !e.guestsCanModify)) return 'Only the organizer can change this event.';
+  return '';
+}
+// The same wall-clock time in the event's own time zone, some days later
+function shift(t, days) {
+  if (t.date) return {date:iso(num(t.date) + days)};
+  const timeZone = t.timeZone || zone;
+  const wall = new Intl.DateTimeFormat('sv-SE', {timeZone, hourCycle:'h23', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'}).format(new Date(t.dateTime));
+  return {dateTime:`${iso(num(wall) + days)}T${wall.slice(11,19)}`, timeZone};
+}
+const range = (a, b) => a === b ? fmt(a) : `${fmt(a)} to ${fmt(b)}`;
+function move(x, days) {
+  if (!days || moving || fixed(x) || document.querySelector('dialog[open]')) return;
+  const guests = (x.e.attendees || []).some(p => !p.self), ask = !(signedIn() && token.w);
+  if (!guests && !ask) return doMove(x, days, 'none');
+  $('mvt').textContent = `Move “${x.e.summary || '(No title)'}”?`;
+  $('mvd').textContent = `New date: ${range(x.s.a + days, x.s.b + days)}. It was ${range(x.s.a, x.s.b)}.`;
+  $('mvn').textContent = [guests && 'This event has guests, and it will move on their calendars too.', ask && 'Google will ask for your permission to edit events.'].filter(Boolean).join(' ');
+  $('mverr').textContent = ''; $('mv-quiet').hidden = !guests; $('mv-go').textContent = guests ? 'Move and email guests' : 'Move';
+  const go = notify => withWrite(problem => {
+    if (!$('mv').open) return;
+    if (problem) { $('mverr').textContent = problem; return; }
+    $('mv').close(); doMove(x, days, notify);
+  });
+  $('mv-go').onclick = () => go(guests ? 'all' : 'none'); $('mv-quiet').onclick = () => go('none');
+  $('mv').showModal();
+}
+$('mv-no').onclick = () => $('mv').close();
+function sendPatch(e, fields, sendUpdates) {
+  const body = {...fields};
+  if (e._label && !('colorId' in body) && !('eventLabelId' in body)) body.eventLabelId = e.eventLabelId; // naming the label keeps it
+  return api(`calendars/${encodeURIComponent(e._cal)}/events/${encodeURIComponent(e.id)}`, {sendUpdates, ...('eventLabelId' in body && {eventLabelVersion:1})}, 'PATCH', body);
+}
+async function doMove({e, s}, days, notify, undoing) {
+  const title = e.summary || '(No title)', old = {start:e.start, end:e.end}, times = undoing || {start:shift(e.start, days), end:shift(e.end, days)};
+  const place = t => { const list = store.get(year)?.events, i = list ? list.findIndex(y => y.id === e.id && y._cal === e._cal) : -1; if (i >= 0) list[i] = {...list[i], ...t}; };
+  moving = true; say(''); $('msg').textContent = 'Moving…';
+  place(times); draw(); // show it straight away; the reload below confirms it
+  let problem = '';
+  try { await sendPatch(e, times, notify); }
+  catch (err) {
+    problem = {signed_out:'Your Google sign-in has expired. Sign in again, then move it.', no_scope:'Google needs your permission to edit events. Try moving it again.',
+      server_unavailable:"Google Calendar didn't answer, so the move may not have gone through. Check the date shown.", rate_limited:'Too many requests just now. Wait a minute, then try again.'}[err.code]
+      || "Google Calendar didn't allow this move" + (err.message ? `: ${err.message}` : '.');
+    if (err.code === 'no_scope' && token) token.w = false;
+    place(old); draw();
+  }
+  for (const y of [...store.keys()]) if (y !== year) store.delete(y); // other years may hold the old date
+  const a = s.a + days;
+  if (!problem) follow({a, b:s.b + days});
+  await load(); moving = false;
+  if (problem) return say(problem);
+  if (!$('notice').hidden) return; // the reload had something to say
+  if (undoing) return say(`Moved “${title}” back to ${range(a, s.b + days)}.`);
+  undoable(`Moved “${title}” to ${range(a, s.b + days)}.` + (e.recurringEventId ? ' Other dates in this repeating event stay as they are.' : ''),
+    () => { if (!moving) doMove({e:{...e, ...times}, s:{a, b:s.b + days}}, -days, notify, old); });
+}
+
 $('newf').onsubmit = e => { e.preventDefault(); if (!$('n-save').disabled) save(); };
 $('n-cancel').onclick = () => $('new').close();
 $('new').addEventListener('close', () => { draft = null; });
@@ -548,11 +716,39 @@ $('newev').onclick = () => {
   openNew(d, d);
 };
 // Click a day, or drag across days with a mouse, to start an event there
-let drag = null;
+let drag = null, lift = null, justDragged = false;
 const dayAt = e => { const d = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.dataset?.day); return d ? +d.dataset.day : null; };
-const paint = () => { for (const d of $('grid').querySelectorAll('.d[data-day]')) d.classList.toggle('sel', !!drag && +d.dataset.day >= Math.min(drag.a, drag.b) && +d.dataset.day <= Math.max(drag.a, drag.b)); };
+const paint = () => {
+  const [a, b] = drag ? [Math.min(drag.a, drag.b), Math.max(drag.a, drag.b)] : lift?.on && lift.by ? [lift.x.s.a + lift.by, lift.x.s.b + lift.by] : [1, 0];
+  for (const d of $('grid').querySelectorAll('.d[data-day]')) d.classList.toggle('sel', +d.dataset.day >= a && +d.dataset.day <= b);
+};
+function drop() {
+  const l = lift; lift = null; $('tag').hidden = true; document.body.classList.remove('dragging'); l?.btn.classList.remove('lift'); paint();
+  return l;
+}
+addEventListener('pointermove', e => {
+  if (!lift) return;
+  if (!lift.on) {
+    if (Math.hypot(e.clientX - lift.px, e.clientY - lift.py) < 6) return;
+    const why = fixed(lift.x);
+    if (why || lift.from === null) { lift = null; justDragged = true; if (why) say(why); return; }
+    lift.on = true; lift.btn.classList.add('lift'); document.body.classList.add('dragging');
+  }
+  const d = dayAt(e), by = d === null ? 0 : d - lift.from; // off the calendar means no move
+  lift.by = by; paint();
+  const t = $('tag'), {s} = lift.x; t.textContent = by ? range(s.a + by, s.b + by) : 'Not moved'; t.hidden = false;
+  t.style.left = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8) + 'px'; t.style.top = Math.min(e.clientY + 18, innerHeight - 40) + 'px';
+});
+addEventListener('pointerup', () => { if (!lift) return; const l = drop(); if (l.on) { justDragged = true; move(l.x, l.by); } });
+addEventListener('pointercancel', drop);
+addEventListener('pointerdown', () => { justDragged = false; }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && (lift || drag)) { if (lift?.on) justDragged = true; drag = null; drop(); } });
+addEventListener('click', e => { if (justDragged && e.detail) { justDragged = false; if (e.target.closest?.('.ev')) { e.stopPropagation(); e.preventDefault(); } } }, true); // letting go isn't a click
 $('grid').addEventListener('pointerdown', e => {
-  if (e.button || e.pointerType !== 'mouse' || !canAdd() || !e.target.dataset.day) return;
+  if (e.button || e.pointerType !== 'mouse' || drag || lift) return;
+  const btn = e.target.closest('.ev');
+  if (btn) { if (WEB && !demo && !moving) lift = {btn, x:btn._x, from:dayAt(e), px:e.clientX, py:e.clientY, by:0, on:false}; return; }
+  if (!canAdd() || !e.target.dataset.day) return;
   drag = {a:+e.target.dataset.day, b:+e.target.dataset.day}; paint();
 });
 addEventListener('pointermove', e => { if (!drag) return; const d = dayAt(e); if (d !== null && d !== drag.b) { drag.b = d; paint(); } });

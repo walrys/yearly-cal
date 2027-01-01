@@ -17,9 +17,11 @@ It's inspired by [Yearbird](https://yearbird.com) and adds event colors. It isn'
 - Opens an event's date, time, location and Google Calendar link when you click it
 - Steps between years, and supports light and dark mode
 
-On the website you can also add events: click a day, drag across several, or press **New event**. It never edits or deletes your existing events.
+On the website you can also add events: click a day, drag across several, or press **New event**. Drag an event to move it to another date, or click it to change its title, dates, times, color or location. Every change can be undone straight afterwards.
 
-Viewing needs read-only access. The page asks for permission to edit events only the first time you save one.
+Changing a repeating event changes only the date you picked. View-only calendars, birthdays, events created from Gmail and other people's invitations can't be changed here.
+
+Viewing needs read-only access. The page asks for permission to edit events only the first time you add or change one.
 
 ## Use the website
 
