@@ -80,6 +80,21 @@ i{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
 #wxform fieldset{display:flex;gap:20px;margin:12px 0 0;padding:0;border:0}
 #wxform input[type=radio]{width:18px;height:18px;margin:0;accent-color:var(--ink)}
 #wxerr{color:var(--bad)}
+#wd-top{display:flex;align-items:center;gap:14px;margin:14px 0}
+#wd-top svg{flex:none;width:52px;height:52px;stroke-width:1.1}
+#wd-top b{display:block;font-size:1.125rem}
+#wd-p,#wd-h,#wd-n{color:var(--soft);font-size:.875rem}
+#wd-hours{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));box-sizing:border-box;min-height:109px;margin:0 0 14px;padding:10px 4px;border-radius:12px;background:var(--fill);font-size:.8125rem;line-height:1.5;text-align:center;font-variant-numeric:tabular-nums}
+#wd-hours[hidden]{display:none}
+#wd-hours svg{display:block;width:22px;height:22px;margin:4px auto}
+#wd-hours span{display:block}
+#wd-hours span:not(.t){color:var(--soft)}
+#wd-hours .t{font-weight:650}
+#wd-h button{padding:6px;text-decoration:underline;font-weight:600;color:var(--ink)}
+#wd-list{display:grid;grid-template-columns:auto 1fr;margin:0}
+#wd-list>*{margin:0;padding:7px 0;border-top:1px solid var(--line)}
+#wd-list dt{padding-right:20px;color:var(--soft)}
+#wd-list dd{text-align:right}
 .credit{color:var(--soft);font-size:.8125rem}
 
 /* Messages float over the page, so the calendar never shifts under the pointer */
@@ -108,13 +123,17 @@ i{display:inline-block;width:12px;height:12px;border-radius:50%;flex:none}
 .wx svg{display:block;width:15px;height:15px;margin:auto}
 .wx span{display:block;height:12px}
 .sel .wx{color:inherit}
+.d>.wx{pointer-events:auto;cursor:pointer;border-radius:5px}
+.d>.wx:active{background:var(--press)}
+.d>.wx:focus-visible{outline-offset:-2px}
+@media(hover:hover){.d:not(.sel)>.wx:hover{background:var(--press)}}
 .month h2 small{position:absolute;right:4px;color:var(--soft);font-size:9px;line-height:12px;font-weight:500;letter-spacing:0}
 .d.we{background:var(--end)}
 .d.no{border-left-color:transparent}
 .d.today{padding-left:1px;color:var(--now);font-weight:700}
 .d.today s{display:inline-block;min-width:15px;padding:0 3px;border-radius:8px;background:var(--now);color:light-dark(#fff,#111113);text-align:center}
 .can .d:not(.no){cursor:cell}
-@media(hover:hover){.can .d:not(.no):hover{box-shadow:inset 0 0 0 1px var(--edge)}}
+@media(hover:hover){.can .d:not(.no,:has(.wx:hover)):hover{box-shadow:inset 0 0 0 1px var(--edge)}}
 .days .d.d.sel,.can .d.d.sel:hover{background:var(--ink);color:var(--bg);box-shadow:none}
 .ev{position:absolute;height:17px;padding:0;font-size:12px;line-height:17px;font-weight:500;text-align:left}
 .ev b{position:absolute;top:1px;bottom:1px;border-radius:5px}
@@ -214,7 +233,11 @@ dialog .act .ghostly{background:var(--fill);color:var(--ink)}
 <symbol id="w-rain" viewBox="0 0 20 20"><path d="M5.700 12h8.400a3.300 3.300 0 0 0 .5-6.600 5 5 0 0 0-9.600 1A2.850 2.850 0 0 0 5.700 12ZM7 14.500l-1 3M10.500 14.500l-1 3M14 14.500l-1 3"/></symbol>
 <symbol id="w-snow" viewBox="0 0 20 20"><path d="M10 2.500v15M3.500 6.250l13 7.500M16.500 6.250l-13 7.500M8 3.500l2 2 2-2M8 16.500l2-2 2 2"/></symbol>
 <symbol id="w-storm" viewBox="0 0 20 20"><path d="M6 12h-.3a2.850 2.850 0 0 1-.7-5.600 5 5 0 0 1 9.600-1 3.300 3.300 0 0 1-.5 6.600H14M10.800 9l-2.600 4h3.600l-2.600 4.500"/></symbol>
+<symbol id="w-moon" viewBox="0 0 20 20"><path d="M16 12.200A6.700 6.700 0 0 1 7.800 4a6.700 6.700 0 1 0 8.200 8.200Z"/></symbol>
 </defs></svg>
+<dialog id="wd" aria-labelledby="wd-t"><h3 id="wd-t"></h3><p id="wd-p"></p><div id="wd-top"></div>
+<p id="wd-h" role="status"></p><div id="wd-hours" role="group" aria-label="Through the day"></div>
+<dl id="wd-list"></dl><p id="wd-n"></p><div class="act"><span></span><button id="wd-x">Close</button></div></dialog>
 <dialog id="wxd" aria-labelledby="wxt"><form id="wxform"><h3 id="wxt">Weather location</h3>
 <input id="wxq" class="text" aria-label="City or postal code" placeholder="City or postal code" autocomplete="off" spellcheck="false">
 <p id="wxerr" role="alert"></p><div id="places" role="group" aria-label="Places found"></div>
@@ -602,14 +625,19 @@ const SKY = [['sun','Clear'],['part','Partly cloudy'],['cloud','Cloudy'],['fog',
 const skyOf = c => c <= 1 ? 0 : c === 2 ? 1 : c === 3 ? 2 : c < 50 ? 3 : c >= 95 ? 6 : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 5 : 4;
 const shows = {sky:true, temp:true, wind:true, ...json('wxparts', {})};
 let wxOn = WEB && mem.get('wx','0') === '1', place = json('place', null), deg = mem.get('deg','C');
-let wx = {}, wxRun = 0, wxState = ''; // wx: {k: place, at, days: date -> day, typ: 'MM-DD' -> day}; a day is [sky, high, low, wind, share of wet days]
+let wx = {}, wxRun = 0, wxState = ''; // wx: {k: place, at, days: date -> day, typ: 'MM-DD' -> day}; a day is [sky, high, low, wind], then MORE for a forecast, or [share of wet days, warmest, coldest] when typical
 const placeKey = p => `${p.lat},${p.lon}`, DAILY = 'weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max';
+const MORE = ['apparent_temperature_max','apparent_temperature_min','precipitation_sum','precipitation_probability_max','wind_gusts_10m_max','wind_direction_10m_dominant','uv_index_max','sunrise','sunset'];
 const degrees = c => String(Math.round(deg === 'F' ? c*1.8 + 32 : c)).replace(/^-0$/,'0').replace('-','−'), speed = k => Math.round(deg === 'F' ? k*.621371 : k);
 function weatherOn(day, today) {
   if (!wxOn || !place || wx.k !== placeKey(place)) return null;
   const date = iso(day), f = wx.days?.[date];
   if (f) return {v:f, real:true};
   return day >= today && wx.typ?.[date.slice(5)] ? {v:wx.typ[date.slice(5)], real:false} : null;
+}
+function skyIcon(name) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg','svg'), u = document.createElementNS('http://www.w3.org/2000/svg','use');
+  g.setAttribute('class','icon'); g.setAttribute('aria-hidden','true'); u.setAttribute('href','#w-' + name); g.append(u); return g;
 }
 // Draws the weather into the day cells. fill() does one day; room() gives the height a month needs for it.
 function skyLayer(today, cw) {
@@ -624,13 +652,12 @@ function skyLayer(today, cw) {
       const x = found.get(day); if (!x) return;
       const {v, real} = x, box = el('div', 'wx' + (real ? ' real' : ''));
       if (shows.sky) {
-        const g = document.createElementNS('http://www.w3.org/2000/svg','svg'), u = document.createElementNS('http://www.w3.org/2000/svg','use');
-        g.setAttribute('class','icon'); u.setAttribute('href','#w-' + SKY[v[0]][0]); g.append(u); box.append(g);
+        box.append(skyIcon(SKY[v[0]][0]));
       }
       if (shows.temp) box.append(...(stack ? [`${degrees(v[1])}°`, `${degrees(v[2])}°`] : [both(v)]).map(t => el('span','',t)));
       if (shows.wind) box.append(el('span','',speed(v[3])));
       const say = `${real ? 'Forecast' : 'Typical for this date'}: ${SKY[v[0]][1].toLowerCase()}, high ${degrees(v[1])}°, low ${degrees(v[2])}°, wind up to ${speed(v[3])} ${deg === 'F' ? 'mph' : 'km/h'}` + (real ? '' : `, rain or snow on ${v[4]}% of days`);
-      box.setAttribute('role','img'); box.setAttribute('aria-label', say); cell.title = `${fmt(day)}\n${say}`; cell.append(box);
+      box.setAttribute('role','button'); box.setAttribute('aria-haspopup','dialog'); box.setAttribute('aria-label', `${fmt(day)}. ${say}`); box.tabIndex = day === found.keys().next().value ? 0 : -1; cell.title = `${fmt(day)}\n${say}`; cell.append(box);
     },
     room(name, first, n) {
       let here = false; for (let d = first; d < first + n && !here; d++) here = found.has(d);
@@ -642,6 +669,67 @@ function skyLayer(today, cw) {
     }
   };
 }
+// ---- One day's weather, opened by clicking it ----
+let dayRun = 0;
+const FROM = ['north','northeast','east','southeast','south','southwest','west','northwest'];
+function showWeather(day) {
+  const n = new Date(), x = weatherOn(day, Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())/864e5);
+  if (!x || document.querySelector('dialog[open]')) return;
+  const {v, real} = x, [sky, hi, lo, wind] = v, t = c => `${degrees(c)}°${deg}`, kmh = k => `${speed(k)} ${deg === 'F' ? 'mph' : 'km/h'}`;
+  $('wd-t').textContent = new Date(day*864e5).toLocaleDateString(undefined, {timeZone:'UTC', weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  $('wd-p').textContent = `${real ? 'Forecast' : 'Typical weather'} for ${place.name === 'My location' ? 'your location' : place.name}`;
+  const words = el('div'); words.append(el('b','',SKY[sky][1]), `High ${t(hi)}, low ${t(lo)}`); $('wd-top').replaceChildren(skyIcon(SKY[sky][0]), words);
+  let rows;
+  if (real) {
+    const [feelHi, feelLo, mm, chance, gust, dir, uv, rise, set] = v.slice(4), u = Math.round(uv);
+    const wet = deg === 'F' ? `${(mm/25.4).toFixed(2)} in` : `${mm < 10 ? +mm.toFixed(1) : Math.round(mm)} mm`, sun = s => s && rise !== set && !rise.endsWith('T00:00') && s.slice(11,16); // none while the sun stays up or down all day
+    rows = [
+      ['Feels like', feelHi != null && feelLo != null && `High ${t(feelHi)}, low ${t(feelLo)}`],
+      ['Rain or snow', [chance != null && `${chance}% chance`, mm > 0 && wet].filter(Boolean).join(', ') || (mm === 0 && 'None expected')],
+      ['Wind', `Up to ${kmh(wind)}` + (dir == null ? '' : ` from the ${FROM[Math.round(dir/45) % 8]}`)],
+      ['Gusts', gust != null && `Up to ${kmh(gust)}`],
+      ['UV index', uv != null && `${u}, ${u < 3 ? 'low' : u < 6 ? 'moderate' : u < 8 ? 'high' : u < 11 ? 'very high' : 'extreme'}`],
+      ['Sunrise', sun(rise)], ['Sunset', sun(set)]];
+  } else rows = [['Rain or snow', `On ${v[4]}% of days`], ['Strongest wind', `Usually about ${kmh(wind)}`], ['Warmest', t(v[5])], ['Coldest', t(v[6])]];
+  $('wd-list').replaceChildren(...rows.filter(r => r[1]).flatMap(([k, text]) => [el('dt','',k), el('dd','',text)]));
+  $('wd-n').textContent = real ? '' : "Based on the week around this date in the last 5 years. The real forecast appears about two weeks ahead.";
+  $('wd-n').hidden = real; $('wd-h').hidden = $('wd-hours').hidden = !real; $('wd-hours').replaceChildren(); ++dayRun;
+  if (real) showHours(iso(day));
+  reveal($('wd')); $('wd-x').focus({focusVisible:false});
+}
+async function showHours(date) {
+  const me = ++dayRun, w = wx, note = $('wd-h'); let h = w.hours?.[date];
+  if (!h || Date.now() - h.at > 36e5) {
+    note.textContent = 'Loading the hours…'; $('wd-hours').hidden = false; // its space is kept, so nothing jumps
+    try {
+      const d = (await weatherApi('https://api.open-meteo.com/v1/forecast', {latitude:place.lat, longitude:place.lon, timezone:'auto', start_date:date, end_date:date, hourly:'weather_code,temperature_2m,precipitation_probability,is_day'})).hourly;
+      h = {at:Date.now(), list:d.time.map((t, i) => [t.slice(11,16), d.weather_code[i], d.temperature_2m[i], d.precipitation_probability[i], d.is_day[i]]).filter(r => r[0].slice(0,2) % 3 === 0 && r[1] != null && r[2] != null)};
+      (w.hours ||= {})[date] = h;
+    } catch {
+      if (me !== dayRun) return;
+      const b = el('button','','Try again'); b.onclick = () => { $('wd-x').focus(); showHours(date); };
+      $('wd-hours').hidden = true; return note.replaceChildren("Couldn't load the hours. ", b);
+    }
+    if (me !== dayRun) return;
+  }
+  note.textContent = h.list.length ? 'Percentages are the chance of rain or snow.' : ''; $('wd-hours').hidden = !h.list.length;
+  $('wd-hours').replaceChildren(...h.list.map(([t, code, c, chance, light]) => {
+    const n = el('div'), k = skyOf(code);
+    n.append(el('span','',t), skyIcon(light || k > 1 ? SKY[k][0] : k ? 'cloud' : 'moon'), el('span','t',`${degrees(c)}°`), el('span','',chance == null ? '–' : `${chance}%`));
+    n.setAttribute('role','img'); n.setAttribute('aria-label', `${t}: ${SKY[k][1].toLowerCase()}, ${degrees(c)}°` + (chance == null ? '' : `, ${chance}% chance of rain or snow`)); return n;
+  }));
+}
+$('wd-x').onclick = () => $('wd').close();
+$('wd').onclick = e => { if (e.target === $('wd')) $('wd').close(); };
+$('wd').addEventListener('close', () => { ++dayRun; });
+$('grid').addEventListener('click', e => { const w = e.target.closest('.wx'); if (w) showWeather(+w.parentNode.dataset.day); });
+// One Tab stop for all the weather; arrow keys go from day to day, or a week at a time
+$('grid').addEventListener('keydown', e => {
+  const w = e.target.closest('.wx'), by = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7}[e.key]; if (!w) return;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return showWeather(+w.parentNode.dataset.day); }
+  const to = by && $('grid').querySelector(`[data-day="${+w.parentNode.dataset.day + by}"] .wx`); if (by) e.preventDefault();
+  if (to) { w.tabIndex = -1; to.tabIndex = 0; to.focus(); }
+});
 function weatherNote() {
   const n = $('wxnote'); n.hidden = !wxOn || !place; if (n.hidden) return;
   const now = new Date().getFullYear(), ready = wx.days || wx.typ;
@@ -658,6 +746,7 @@ async function weatherApi(url, params) {
 }
 // In the past record, a day with under 1 mm of rain or snow counts as dry, as weather services do
 const rowsOf = d => d.time.map((t, i) => [t, [d.precipitation_sum?.[i] < 1 && skyOf(d.weather_code[i]) >= 4 ? 2 : skyOf(d.weather_code[i]), d.temperature_2m_max[i], d.temperature_2m_min[i], d.wind_speed_10m_max[i]], d.weather_code[i]]).filter(([, v, code]) => code != null && v.every(x => x != null));
+const forecastOf = d => Object.fromEntries(rowsOf(d).map(([t, v]) => [t, [...v, ...MORE.map(k => d[k]?.[d.time.indexOf(t)] ?? null)]]));
 // Averages each date over five years, using the week around it so that one odd day doesn't stand out
 function typical(rows) {
   const by = new Map(), out = {}; for (const [t, v] of rows) { const k = t.slice(5); by.has(k) ? by.get(k).push(v) : by.set(k, [v]); }
@@ -666,7 +755,7 @@ function typical(rows) {
     const near = []; for (let j = -3; j <= 3; j++) near.push(...by.get(dates[(i + j + dates.length) % dates.length]));
     const wet = near.filter(v => v[0] >= 4), most = l => { const c = {}; for (const v of l) c[v[0]] = (c[v[0]] || 0) + 1; return +Object.keys(c).sort((a, b) => c[b] - c[a])[0]; };
     const share = wet.length/near.length;
-    out[k] = [most(share >= .5 ? wet : near.filter(v => v[0] < 4)), mean(near, 1), mean(near, 2), mean(near, 3), Math.round(share*100)];
+    out[k] = [most(share >= .5 ? wet : near.filter(v => v[0] < 4)), mean(near, 1), mean(near, 2), mean(near, 3), Math.round(share*100), Math.max(...near.map(v => v[1])), Math.min(...near.map(v => v[2]))];
   });
   return out;
 }
@@ -674,7 +763,7 @@ async function loadWeather(force) {
   if (!wxOn || !place) return;
   const me = ++wxRun, k = placeKey(place), at = {latitude:place.lat, longitude:place.lon, daily:DAILY, timezone:'auto'}, now = Date.now();
   if (wx.k !== k) {
-    const f = json('wxf', {}), t = json('wxt', {}); wx = {k};
+    const f = json('wxdays', {}), t = json('wxtyp', {}); wx = {k};
     if (f.k === k) Object.assign(wx, {days:f.days, at:f.at});
     if (t.k === k && now - t.at < 120*864e5) wx.typ = t.typ;
   }
@@ -684,11 +773,11 @@ async function loadWeather(force) {
   if (!wxState) return;
   const end = Math.floor(now/864e5) - 7; // the record runs a few days behind
   const [f, t] = await Promise.allSettled([
-    needF && weatherApi('https://api.open-meteo.com/v1/forecast', {...at, forecast_days:16}).then(d => Object.fromEntries(rowsOf(d.daily))),
+    needF && weatherApi('https://api.open-meteo.com/v1/forecast', {...at, daily:DAILY + ',' + MORE, forecast_days:16}).then(d => forecastOf(d.daily)),
     needT && weatherApi('https://archive-api.open-meteo.com/v1/archive', {...at, daily:DAILY + ',precipitation_sum', start_date:iso(end - 1826), end_date:iso(end)}).then(d => typical(rowsOf(d.daily)))]);
   if (me !== wxRun) return;
-  if (f.value) { wx.days = f.value; wx.at = now; mem.set('wxf', JSON.stringify({k, at:now, days:wx.days})); }
-  if (t.value) { wx.typ = t.value; mem.set('wxt', JSON.stringify({k, at:now, typ:wx.typ})); }
+  if (f.value) { wx.days = f.value; wx.at = now; mem.set('wxdays', JSON.stringify({k, at:now, days:wx.days})); }
+  if (t.value) { wx.typ = t.value; mem.set('wxtyp', JSON.stringify({k, at:now, typ:wx.typ})); }
   const miss = [f.reason && 'the forecast', t.reason && 'typical weather'].filter(Boolean).join(' or ');
   wxState = miss && (f.reason && wx.days ? `The forecast couldn't be updated.` : `Couldn't load ${miss}.`);
   draw();
@@ -1085,11 +1174,12 @@ $('grid').addEventListener('pointerdown', e => {
   if (e.button || e.pointerType !== 'mouse' || drag || lift) return;
   const btn = e.target.closest('.ev');
   if (btn) { if (WEB && !demo && !moving) lift = {btn, x:btn._x, from:dayAt(e), px:e.clientX, py:e.clientY, by:0, on:false}; return; }
-  if (!canAdd() || !e.target.dataset.day) return;
-  drag = {a:+e.target.dataset.day, b:+e.target.dataset.day}; paint();
+  const day = +e.target.closest('.d')?.dataset.day, sky = !!e.target.closest('.wx'); // pressing the weather opens it, unless the pointer goes on to another day
+  if (!canAdd() || !day) return;
+  drag = {a:day, b:day, sky}; if (!sky) paint();
 });
-addEventListener('pointermove', e => { if (!drag) return; const d = dayAt(e); if (d !== null && d !== drag.b) { drag.b = d; paint(); } });
-addEventListener('pointerup', () => { if (!drag) return; const {a, b} = drag; drag = null; paint(); openNew(Math.min(a,b), Math.max(a,b)); });
+addEventListener('pointermove', e => { if (!drag) return; const d = dayAt(e); if (d !== null && d !== drag.b) { drag.b = d; drag.sky = false; paint(); } });
+addEventListener('pointerup', () => { if (!drag) return; const {a, b, sky} = drag; drag = null; paint(); if (!sky) openNew(Math.min(a,b), Math.max(a,b)); });
 addEventListener('pointercancel', () => { drag = null; paint(); });
 $('grid').addEventListener('click', e => { if (e.pointerType !== 'mouse' && e.target.dataset.day) openNew(+e.target.dataset.day, +e.target.dataset.day); }); // touch
 

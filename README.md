@@ -21,7 +21,7 @@ On the website you can also add events: click a day, drag across several, or pre
 
 Changing a repeating event changes only the date you picked. View-only calendars, birthdays, events created from Gmail and other people's invitations can't be changed here.
 
-Turn on **Weather** to see conditions, high and low temperature, and wind speed under each date, each with its own on/off option. Choose the place, and °C or °F, from the location button in the top bar. Bold values are the forecast, which covers about two weeks; gray ones are typical for the date, averaged from the last five years. Days already past show no weather.
+Turn on **Weather** to see conditions, high and low temperature, and wind speed under each date, each with its own on/off option. Choose the place, and °C or °F, from the location button in the top bar. Bold values are the forecast, which covers about two weeks; gray ones are typical for the date, averaged from the last five years. Click a day's weather for its details: the hours ahead, feels-like temperature, rain, gusts, UV, sunrise and sunset. Days already past show no weather.
 
 Viewing needs read-only access. The page asks for permission to edit events only the first time you add or change one.
 
