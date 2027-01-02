@@ -21,6 +21,8 @@ On the website you can also add events: click a day, drag across several, or pre
 
 Changing a repeating event changes only the date you picked. View-only calendars, birthdays, events created from Gmail and other people's invitations can't be changed here.
 
+Turn on **Weather** to see conditions, high and low temperature, and wind speed under each date, each with its own on/off option. Choose the place, and °C or °F, from the location button in the top bar. Bold values are the forecast, which covers about two weeks; gray ones are typical for the date, averaged from the last five years. Days already past show no weather.
+
 Viewing needs read-only access. The page asks for permission to edit events only the first time you add or change one.
 
 ## Use the website
@@ -50,11 +52,12 @@ The same file works as a [Claude](https://claude.ai) artifact, using Claude's Go
 
    > Publish the attached index.html as an artifact without changing it. Declare the `mcp` capability for the server "Google Calendar" with the tools `list_calendars` and `list_events`.
 
-3. Open the artifact and press **Allow**. This version is view-only.
+3. Open the artifact and press **Allow**. This version is view-only and has no weather.
 
 The connector doesn't pass on custom event labels, so those events may show a different color. It doesn't share calendars' overall colors either, so click each calendar's colored square once to match it to Google.
 
 ## Good to know
 
 - **Missing calendar:** press **Add calendar** and paste its calendar ID, found in Google Calendar under **Settings and sharing → Integrate calendar**. You need access to that calendar.
-- **Privacy:** events go straight between Google and your browser and aren't stored by this site. See the [privacy page](https://walrys.github.io/yearly-cal/privacy.html).
+- **Weather data** comes from [Open-Meteo](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its free service is for non-commercial use, so a commercial copy of this site needs a paid plan.
+- **Privacy:** events go straight between Google and your browser and aren't stored by this site. Weather, if you turn it on, sends your chosen place to Open-Meteo. See the [privacy page](https://walrys.github.io/yearly-cal/privacy.html).
